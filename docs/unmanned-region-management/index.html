@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>区域管理（无人转运调度 · 配置管理）</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    html, body {
+      box-sizing: border-box;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+    #root {
+      width: 100%;
+      margin-left: auto;
+      margin-right: auto;
+      height: 100%;
+      min-height: 100vh;
+      overflow: visible;
+    }
+    body.is-element-page #root {
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+  <style>
+.urm-layout{display:flex;min-height:100vh;background:#f0f2f5;color:#000000e0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,PingFang SC,Microsoft YaHei,sans-serif}.urm-sider{width:216px;flex:none;background:#fff;border-right:1px solid #f0f0f0;display:flex;flex-direction:column}.urm-brand{height:56px;padding:0 18px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #f0f0f0}.urm-brand-icon{width:30px;height:30px;border-radius:6px;background:#1677ff;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none}.urm-brand-title{font-size:15px;font-weight:600;line-height:1.25}.urm-brand-sub{font-size:11px;color:#00000073;line-height:1.25}.urm-menu{padding:12px 10px;display:flex;flex-direction:column;gap:4px}.urm-menu-group{padding:4px 12px 6px;font-size:12px;color:#00000073}.urm-menu-item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:6px;background:transparent;color:#000000b8;font-size:14px;cursor:pointer;text-align:left}.urm-menu-item.is-active{background:#e6f4ff;color:#1677ff;font-weight:500}.urm-main{flex:1;min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px}.urm-breadcrumb{display:flex;align-items:center;gap:6px;font-size:13px;color:#00000073}.urm-breadcrumb strong{color:#000000e0;font-weight:500}.urm-card{flex:1;background:#fff;border-radius:8px;border:1px solid #f0f0f0;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px}.urm-header{padding-bottom:12px;border-bottom:1px solid #f0f0f0}.urm-page-title{display:inline-block;margin:0;font-size:16px;font-weight:600;padding-bottom:4px;border-bottom:2px solid #1677ff}.urm-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}.urm-toolbar-tip{font-size:12px;color:#00000073}.urm-actions{display:inline-flex;align-items:center;gap:6px}.urm-icon-btn{width:28px;height:28px;border:0;border-radius:4px;background:transparent;color:#000000a6;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}.urm-icon-btn:hover{background:#f0f5ff;color:#1677ff}.urm-icon-btn.is-danger:hover{background:#fff2f0;color:#ff4d4f}.urm-drawer-footer{display:flex;justify-content:center;gap:12px}.urm-relate-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.urm-relate-stat{font-size:13px;color:#000000a6}.urm-picker-layout{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;min-height:420px}.urm-picker-modules{border:1px solid #f0f0f0;border-radius:6px;padding:10px 8px;background:#fafafa;display:flex;flex-direction:column;gap:2px;align-self:start}.urm-picker-title{font-size:12px;font-weight:600;color:#000000a6;margin:0 0 6px 6px}.urm-picker-module{border:0;background:transparent;text-align:left;padding:7px 10px;border-radius:4px;font-size:13px;color:#000000bf;cursor:pointer}.urm-picker-module:hover{background:#f0f5ff}.urm-picker-module.is-active{background:#e6f4ff;color:#1677ff;font-weight:500}.urm-picker-list{display:flex;flex-direction:column;gap:10px;min-width:0}.urm-picker-bar{display:flex;align-items:center;justify-content:space-between;gap:10px}.urm-picker-count{font-size:12px;color:#0000008c;white-space:nowrap}
+
+  </style>
+</head>
+<body>
+
+  <script>
+    (function () {
+      var isComponent = false;
+      if (document.body && (isComponent || window.location.pathname.includes('/components/'))) {
+        document.body.classList.add('is-element-page');
+      }
+    })();
+  </script>
+
+  <div id="root"></div>
+
+  
+  <script src="./assets/react.production.min.js"></script>
+  <script src="./assets/react-dom.production.min.js"></script>
+  <script src="./assets/export-html-bootstrap.js"></script>
+
+  <script>
+    function waitForBootstrap(timeoutMs) {
+      timeoutMs = timeoutMs || 10000;
+      return new Promise(function (resolve, reject) {
+        var startedAt = Date.now();
+        function check() {
+          if (window.HtmlTemplateBootstrap) {
+            resolve(window.HtmlTemplateBootstrap);
+            return;
+          }
+          if (Date.now() - startedAt >= timeoutMs) {
+            reject(new Error('[Html Template] Bootstrap 初始化超时'));
+            return;
+          }
+          setTimeout(check, 10);
+        }
+        check();
+      });
+    }
+
+    function loadEntryScript(src) {
+      return new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = src;
+        script.async = false;
+        script.onload = function () { resolve(); };
+        script.onerror = function () { reject(new Error('[Html Template] 入口脚本加载失败: ' + src)); };
+        document.body.appendChild(script);
+      });
+    }
+
+    async function bootstrapAndRender() {
+      try {
+        var bootstrap = await waitForBootstrap();
+        var renderComponent = bootstrap.renderComponent;
+        window.React = bootstrap.React;
+        window.ReactDOM = bootstrap.ReactDOM;
+
+        await loadEntryScript('./index.js');
+        
+
+        var Component = window.UserComponent && (window.UserComponent.Component || window.UserComponent.default || window.UserComponent);
+        if (!Component) {
+          throw new Error('[Html Template] 入口脚本未暴露 UserComponent');
+        }
+
+        renderComponent(Component);
+      } catch (error) {
+        console.error('[Html Template] 页面初始化失败:', error);
+      }
+    }
+
+    bootstrapAndRender();
+  </script>
+
+</body>
+</html>
