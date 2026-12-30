@@ -1,8 +1,8 @@
 /**
- * 云驿扫码弹窗：扫描司机手机运单二维码
+ * 云驿扫码：右侧抽屉扫描司机手机运单二维码
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Modal, Spin } from './ui';
+import { Button, Drawer, Spin } from './ui';
 import { CheckCircleFilled, ScanOutlined } from './icons';
 import { yunyiExpiredSample, yunyiSample } from '../data';
 
@@ -14,7 +14,7 @@ interface Props {
   onSuccess: (raw: string) => void;
 }
 
-const YunyiScanModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
+const YunyiScanDrawer: React.FC<Props> = ({ open, onClose, onSuccess }) => {
   const [phase, setPhase] = useState<Phase>('scanning');
   const inputRef = useRef<HTMLInputElement>(null);
   const [buffer, setBuffer] = useState('');
@@ -52,14 +52,17 @@ const YunyiScanModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
   };
 
   return (
-    <Modal
+    <Drawer
       title="云驿扫码"
       open={open}
-      onCancel={onClose}
-      footer={null}
-      width={460}
+      onClose={onClose}
+      width={480}
       destroyOnHidden
-      centered
+      footer={
+        <div className="mer-card-read-footer">
+          <Button onClick={onClose}>关闭</Button>
+        </div>
+      }
     >
       <input
         ref={inputRef}
@@ -81,7 +84,7 @@ const YunyiScanModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
             <ScanOutlined className="mer-yunyi-scan-icon" />
           </div>
           <p className="mer-yunyi-scan-title">请扫描司机手机运单二维码</p>
-          <p className="mer-yunyi-scan-desc">可通过 Esc 快捷键或关闭弹窗退出扫描</p>
+          <p className="mer-yunyi-scan-desc">可通过 Esc 快捷键或关闭抽屉退出扫描</p>
           <Spin size="small" />
           <Button type="dashed" size="small" className="mer-yunyi-scan-demo" onClick={() => finish(yunyiSample())}>
             模拟扫码成功
@@ -96,8 +99,8 @@ const YunyiScanModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
           <p>扫码成功，正在加载…</p>
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 };
 
-export default YunyiScanModal;
+export default YunyiScanDrawer;

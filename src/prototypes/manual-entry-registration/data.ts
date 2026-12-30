@@ -8,6 +8,11 @@ export type RecordStatus = 'registered' | 'exited';
 export interface FieldConfig {
   visible: boolean;
   editable: boolean;
+  /**
+   * 字段交互模式（车辆卡号 FIELD_cardNo）：
+   * 1 = 只读展示；2 | 3 = 读卡可编辑（空提示「请刷卡」，聚焦时自动读卡）
+   */
+  mode?: number;
 }
 
 export interface SiteConfig {
@@ -20,6 +25,8 @@ export interface SiteConfig {
    * 对应配置项 GOABLE_AotoYunYiRegister
    */
   GOABLE_AotoYunYiRegister: 'enter' | 'preEnter';
+  /** 出厂登记成功后是否控制道闸抬杆（原型 Mock） */
+  hasBarrier: boolean;
 }
 
 export interface CoalPlan {
@@ -35,6 +42,8 @@ export interface CoalPlan {
   productName: string;
   shipTime: string;
   station: string;
+  /** 来煤计划日期 YYYY-MM-DD，用于计划码扫码「当日」校验 */
+  planDate: string;
   gross: number;
   tare: number;
   net: number;
@@ -89,10 +98,34 @@ export const SITE_PRESENTATION: Record<string, { abbr: string; hint: string }> =
 };
 
 export const SITES: SiteConfig[] = [
-  { id: 'south', name: '南门入厂点', moduleCode: 'MEOR-SOUTH', GOABLE_AotoYunYiRegister: 'enter' },
-  { id: 'north', name: '北门入厂点', moduleCode: 'MEOR-NORTH', GOABLE_AotoYunYiRegister: 'preEnter' },
-  { id: 'east', name: '东门入厂点', moduleCode: 'MEOR-EAST', GOABLE_AotoYunYiRegister: 'enter' },
-  { id: 'west', name: '西门入厂点', moduleCode: 'MEOR-WEST', GOABLE_AotoYunYiRegister: 'preEnter' },
+  {
+    id: 'south',
+    name: '南门入厂点',
+    moduleCode: 'MEOR-SOUTH',
+    GOABLE_AotoYunYiRegister: 'enter',
+    hasBarrier: true,
+  },
+  {
+    id: 'north',
+    name: '北门入厂点',
+    moduleCode: 'MEOR-NORTH',
+    GOABLE_AotoYunYiRegister: 'preEnter',
+    hasBarrier: true,
+  },
+  {
+    id: 'east',
+    name: '东门入厂点',
+    moduleCode: 'MEOR-EAST',
+    GOABLE_AotoYunYiRegister: 'enter',
+    hasBarrier: false,
+  },
+  {
+    id: 'west',
+    name: '西门入厂点',
+    moduleCode: 'MEOR-WEST',
+    GOABLE_AotoYunYiRegister: 'preEnter',
+    hasBarrier: true,
+  },
 ];
 
 /** 二级功能菜单定义（顺序与业务菜单一致） */
@@ -139,21 +172,45 @@ export type OperationKey =
   | 'OPERATION_enterComfire'
   | 'OPERATION_preEnterComfire'
   | 'OPERATION_cardNo1WriteAndenterComfire'
-  | 'OPERATION_cardNo1Write';
+  | 'OPERATION_cardNo1Write'
+  | 'OPERATION_exitComfire'
+  | 'OPERATION_exitAndPrint';
+
+/** 车辆卡号是否为「读卡可编辑」（配置 mode=2 或 3） */
+export const isCardNoReadEditable = (cfg: FieldConfig | undefined) => {
+  if (!cfg?.visible) return false;
+  return cfg.mode === 2 || cfg.mode === 3;
+};
 
 /** 按入厂点模块编码返回字段与操作配置（原型 Mock） */
-export const getModuleFieldConfig = (_moduleCode: string): Partial<Record<FieldKey, FieldConfig>> => ({
-  FIELD_vehicleNo: { visible: true, editable: true },
-  FIELD_cardNo: { visible: true, editable: false },
-  FIELD_mineHairGrossWeight: { visible: true, editable: true },
-  FIELD_mineHairTare: { visible: true, editable: true },
-  FIELD_ticketHeight: { visible: true, editable: true },
-  FIELD_fromDate: { visible: true, editable: false },
-  FIELD_simplingName: { visible: true, editable: true },
-  FIELD_poundName: { visible: true, editable: true },
-  FIELD_simplingSource: { visible: true, editable: true },
-  FIELD_cardNo1: { visible: true, editable: false },
-});
+export const getModuleFieldConfig = (moduleCode: string): Partial<Record<FieldKey, FieldConfig>> => {
+  const base: Partial<Record<FieldKey, FieldConfig>> = {
+    FIELD_vehicleNo: { visible: true, editable: true },
+    /** 默认演示读卡可编辑（mode=2）；北门演示只读 mode=1 */
+    FIELD_cardNo: { visible: true, editable: true, mode: 2 },
+    FIELD_mineHairGrossWeight: { visible: true, editable: true },
+    FIELD_mineHairTare: { visible: true, editable: true },
+    FIELD_ticketHeight: { visible: true, editable: true },
+    FIELD_fromDate: { visible: true, editable: false },
+    FIELD_simplingName: { visible: true, editable: true },
+    FIELD_poundName: { visible: true, editable: true },
+    FIELD_simplingSource: { visible: true, editable: true },
+    FIELD_cardNo1: { visible: true, editable: false },
+  };
+  if (moduleCode === 'MEOR-NORTH') {
+    return {
+      ...base,
+      FIELD_cardNo: { visible: true, editable: false, mode: 1 },
+    };
+  }
+  if (moduleCode === 'MEOR-WEST') {
+    return {
+      ...base,
+      FIELD_cardNo: { visible: true, editable: true, mode: 3 },
+    };
+  }
+  return base;
+};
 
 export const getModuleOperationConfig = (
   moduleCode: string,
@@ -168,6 +225,8 @@ export const getModuleOperationConfig = (
     OPERATION_preEnterComfire: true,
     OPERATION_cardNo1WriteAndenterComfire: true,
     OPERATION_cardNo1Write: true,
+    OPERATION_exitComfire: true,
+    OPERATION_exitAndPrint: true,
   };
   if (moduleCode === 'MEOR-NORTH') {
     return {
@@ -226,11 +285,19 @@ export const writeCachedSiteId = (siteId: string) => {
   }
 };
 
+/** 原型业务「当日」：与演示计划日期对齐，避免随系统日历漂移 */
+export const DEMO_TODAY = '2026-10-27';
+
+export const todayPlanDate = () => DEMO_TODAY;
+
+export const isTodayCoalPlan = (plan: CoalPlan, today = todayPlanDate()) =>
+  plan.planDate === today;
+
 export const PLANS: CoalPlan[] = [
   {
     id: '831103931018260480',
-    serialNo: 'JH20260825001',
-    taskNo: 'YS20260825088',
+    serialNo: 'JH20261027001',
+    taskNo: 'YS20261027088',
     plate: '蒙A90005',
     supplier: '神华销售集团',
     mine: '补连塔矿',
@@ -238,8 +305,9 @@ export const PLANS: CoalPlan[] = [
     transporter: '蒙东物流',
     unloadArea: '#1 圆形煤场',
     productName: '动力煤',
-    shipTime: '2026-08-25 07:40:00',
+    shipTime: '2026-10-27 07:40:00',
     station: '东胜站',
+    planDate: '2026-10-27',
     gross: 105,
     tare: 13,
     net: 92,
@@ -248,8 +316,8 @@ export const PLANS: CoalPlan[] = [
   },
   {
     id: '831103931018260481',
-    serialNo: 'JH20260825002',
-    taskNo: 'YS20260825091',
+    serialNo: 'JH20261027002',
+    taskNo: 'YS20261027091',
     plate: '湘C92223',
     supplier: '伊泰煤炭股份',
     mine: '酸刺沟矿',
@@ -257,8 +325,9 @@ export const PLANS: CoalPlan[] = [
     transporter: '湘赣联运',
     unloadArea: '#2 圆形煤场',
     productName: '动力煤',
-    shipTime: '2026-08-25 08:05:00',
+    shipTime: '2026-10-27 08:05:00',
     station: '准格尔站',
+    planDate: '2026-10-27',
     gross: 98.6,
     tare: 14.2,
     net: 84.4,
@@ -267,8 +336,8 @@ export const PLANS: CoalPlan[] = [
   },
   {
     id: '831103931018260482',
-    serialNo: 'JH20260825003',
-    taskNo: 'YS20260825102',
+    serialNo: 'JH20261027003',
+    taskNo: 'YS20261027102',
     plate: '桂A8T216',
     supplier: '大唐燃料有限公司',
     mine: '红沙泉矿',
@@ -276,8 +345,9 @@ export const PLANS: CoalPlan[] = [
     transporter: '桂海运输',
     unloadArea: '厂外中转煤场',
     productName: '动力煤',
-    shipTime: '2026-08-25 06:50:00',
+    shipTime: '2026-10-27 06:50:00',
     station: '乌海西',
+    planDate: '2026-10-27',
     gross: 87,
     tare: 12.5,
     net: 74.5,
@@ -286,8 +356,8 @@ export const PLANS: CoalPlan[] = [
   },
   {
     id: '831103931018260483',
-    serialNo: 'JH20260825004',
-    taskNo: 'YS20260825102',
+    serialNo: 'JH20261027004',
+    taskNo: 'YS20261027102',
     plate: '鲁B12876',
     supplier: '国家能源销售',
     mine: '哈尔乌素矿',
@@ -295,13 +365,34 @@ export const PLANS: CoalPlan[] = [
     transporter: '神华物流',
     unloadArea: '#1 圆形煤场',
     productName: '动力煤',
-    shipTime: '2026-08-25 09:12:00',
+    shipTime: '2026-10-27 09:12:00',
     station: '薛家湾',
+    planDate: '2026-10-27',
     gross: 110,
     tare: 15,
     net: 95,
     samplePos: '2#机械采样机',
     weighPos: '1#汽车衡',
+  },
+  {
+    id: '831103931018260499',
+    serialNo: 'JH20261025009',
+    taskNo: 'YS20261025011',
+    plate: '蒙B55102',
+    supplier: '中煤能源销售',
+    mine: '黑岱沟矿',
+    coalType: '准格尔',
+    transporter: '鄂尔多斯汽运',
+    unloadArea: '#2 圆形煤场',
+    productName: '动力煤',
+    shipTime: '2026-10-25 10:20:00',
+    station: '准格尔站',
+    planDate: '2026-10-25',
+    gross: 102,
+    tare: 14,
+    net: 88,
+    samplePos: '人工采样棚',
+    weighPos: '3#汽车衡',
   },
 ];
 
@@ -380,6 +471,193 @@ export const lookupVehicleByPlate = (plate: string) => {
   return { plan, pre: pre ?? null };
 };
 
+export const findPreEntryByCard = (cardNo: string) => {
+  const key = cardNo.trim().toUpperCase();
+  if (!key) return null;
+  return (
+    PRE_ENTRIES.find((p) => p.vehicleCard.trim().toUpperCase() === key) ?? null
+  );
+};
+
+/** 按车辆卡号查车牌及预入厂登记关联计划；无则返回 null（不回填表单） */
+export const lookupVehicleByCard = (cardNo: string) => {
+  const pre = findPreEntryByCard(cardNo);
+  if (!pre) return null;
+  const plan = findPlan(pre.planId);
+  if (!plan) return null;
+  return { plan, pre };
+};
+
+/** 演示读卡器可吐出的卡号序列 */
+export const DEMO_VEHICLE_CARDS = PRE_ENTRIES.map((p) => p.vehicleCard);
+
+/** 在厂待出厂车辆（已过轻，可供出厂登记回填） */
+export interface PendingExitVehicle {
+  plate: string;
+  vehicleCard: string;
+  supplier: string;
+  mine: string;
+  coalType: string;
+  productName: string;
+  transporter: string;
+  /** 在厂计量 · 净重 t */
+  net: number;
+  gross: number;
+  tare: number;
+  enterSerialNo: string;
+  siteId: string;
+}
+
+export interface ExitRecord {
+  id: string;
+  serialNo: string;
+  plate: string;
+  supplier: string;
+  mine: string;
+  coalType: string;
+  net: number;
+  gross: number;
+  tare: number;
+  exitAt: string;
+  siteId: string;
+  vehicleCard?: string;
+  productName?: string;
+  transporter?: string;
+}
+
+export const PENDING_EXITS: PendingExitVehicle[] = [
+  {
+    plate: '桂A8T216',
+    vehicleCard: 'VC-8T216',
+    supplier: '大唐燃料有限公司',
+    mine: '红沙泉矿',
+    coalType: '蒙煤',
+    productName: '蒙煤混',
+    transporter: '桂海运输',
+    net: 74.5,
+    gross: 88.2,
+    tare: 13.7,
+    enterSerialNo: 'RCJ202608250018',
+    siteId: 'south',
+  },
+  {
+    plate: '蒙A90005',
+    vehicleCard: 'VC-90005',
+    supplier: '国家能源销售',
+    mine: '哈尔乌素矿',
+    coalType: '神混1',
+    productName: '神混精煤',
+    transporter: '蒙东物流',
+    net: 91.2,
+    gross: 105.0,
+    tare: 13.8,
+    enterSerialNo: 'RCJ202610270088',
+    siteId: 'south',
+  },
+  {
+    plate: '湘C92223',
+    vehicleCard: 'VC-92223',
+    supplier: '华润电力燃料',
+    mine: '黑岱沟矿',
+    coalType: '蒙煤',
+    productName: '蒙混',
+    transporter: '鄂尔多斯汽运',
+    net: 82.6,
+    gross: 96.8,
+    tare: 14.2,
+    enterSerialNo: 'RCJ202610270091',
+    siteId: 'south',
+  },
+  {
+    plate: '鲁B12876',
+    vehicleCard: 'VC-B12876',
+    supplier: '国家能源销售',
+    mine: '哈尔乌素矿',
+    coalType: '神混1',
+    productName: '神混精煤',
+    transporter: '神华物流',
+    net: 94.1,
+    gross: 109.0,
+    tare: 14.9,
+    enterSerialNo: 'RCJ202610270102',
+    siteId: 'north',
+  },
+];
+
+export const INITIAL_EXIT_RECORDS: ExitRecord[] = [
+  {
+    id: 'X1001',
+    serialNo: 'CCJ202610280003',
+    plate: '豫E66201',
+    supplier: '中煤销售',
+    mine: '安太堡矿',
+    coalType: '动力煤',
+    net: 78.3,
+    gross: 92.0,
+    tare: 13.7,
+    exitAt: '2026-10-28 08:12:40',
+    siteId: 'south',
+    vehicleCard: 'VC-E66201',
+    productName: '动力混煤',
+    transporter: '豫北汽运',
+  },
+  {
+    id: 'X1000',
+    serialNo: 'CCJ202610280001',
+    plate: '晋C33819',
+    supplier: '同煤集团',
+    mine: '塔山矿',
+    coalType: '优混',
+    net: 86.5,
+    gross: 100.2,
+    tare: 13.7,
+    exitAt: '2026-10-28 07:48:15',
+    siteId: 'south',
+    vehicleCard: 'VC-C33819',
+    productName: '优混',
+    transporter: '晋北物流',
+  },
+];
+
+export const lookupPendingExitByPlate = (plate: string, siteId?: string) => {
+  const key = plate.trim().replace(/\s/g, '');
+  if (!key) return null;
+  return (
+    PENDING_EXITS.find((p) => {
+      if (p.plate.replace(/\s/g, '') !== key) return false;
+      if (siteId && p.siteId !== siteId) return false;
+      return true;
+    }) ??
+    PENDING_EXITS.find((p) => p.plate.replace(/\s/g, '') === key) ??
+    null
+  );
+};
+
+export const lookupPendingExitByCard = (cardNo: string, siteId?: string) => {
+  const key = cardNo.trim().toUpperCase();
+  if (!key) return null;
+  const hit =
+    PENDING_EXITS.find((p) => {
+      if (p.vehicleCard.trim().toUpperCase() !== key) return false;
+      if (siteId && p.siteId !== siteId) return false;
+      return true;
+    }) ??
+    PENDING_EXITS.find((p) => p.vehicleCard.trim().toUpperCase() === key) ??
+    null;
+  return hit;
+};
+
+/** 出厂读卡演示卡号（待出厂车辆） */
+export const DEMO_EXIT_CARDS = PENDING_EXITS.map((p) => p.vehicleCard);
+
+/** 车牌识别演示推送序列 */
+export const DEMO_RECOGNIZED_PLATES = ['蒙A90005', '桂A8T216', '湘C92223'];
+
+export const nextExitSerial = (records: ExitRecord[]) => {
+  const seq = records.length + 4;
+  return `CCJ20261028${String(seq).padStart(4, '0')}`;
+};
+
 export const searchPlates = (query: string) => {
   const key = query.trim().replace(/\s/g, '').toUpperCase();
   if (key.length < 3) return [];
@@ -387,6 +665,10 @@ export const searchPlates = (query: string) => {
   for (const plan of PLANS) {
     const plate = plan.plate.replace(/\s/g, '').toUpperCase();
     if (plate.includes(key)) hits.add(plan.plate);
+  }
+  for (const row of PENDING_EXITS) {
+    const plate = row.plate.replace(/\s/g, '').toUpperCase();
+    if (plate.includes(key)) hits.add(row.plate);
   }
   return Array.from(hits);
 };

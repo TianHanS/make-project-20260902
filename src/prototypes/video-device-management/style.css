@@ -3114,6 +3114,21 @@
     gap: 8px;
 }
 
+.vdm-mon-transport .vdm-checkbox-label {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 12px;
+}
+
+.vdm-mon-transport .vdm-cb-box {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+.vdm-mon-transport .vdm-cb-box.is-checked {
+    background: var(--vdm-primary);
+    border-color: var(--vdm-primary);
+}
+
 .vdm-mon-transport button {
     width: 30px;
     height: 30px;

@@ -1,0 +1,72 @@
+.iot-inc .ant-table-cell,
+.io-panel .iot-inc-info {
+  font-variant-numeric: tabular-nums;
+}
+
+.iot-inc .io-header h2 { margin-bottom: 0; }
+.iot-inc .io-filters { justify-content: flex-end; }
+.iot-inc .io-filters .ant-picker { max-width: 100%; }
+.iot-inc .ant-tabs-nav { min-height: 36px; }
+
+.iot-inc-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  min-height: 28px;
+}
+
+.iot-inc-section strong {
+  border-left: 3px solid var(--blue);
+  padding-left: 8px;
+  font-size: 14px;
+  line-height: 16px;
+}
+
+.iot-inc-section .ant-btn { margin-left: auto; }
+.iot-inc-info + .iot-inc-section { margin-top: 18px; }
+.io-panel .iot-inc-info .ant-descriptions-item-label {
+  width: 96px;
+  background: #f2f6fd;
+  white-space: nowrap;
+}
+.io-panel .iot-inc-info .ant-descriptions-item-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.io-panel .iot-inc-form { display: flex; flex-direction: column; min-height: 100%; }
+.io-panel .iot-inc-form > * { flex: none; }
+.io-panel .iot-inc-form .ant-form-item { margin-bottom: 12px; }
+.io-panel .iot-inc-form > .iot-inc-pair:last-child .ant-form-item { margin-bottom: 0; }
+/* 解决方法输入框占满抽屉剩余高度 */
+.io-panel .iot-inc-form > .iot-inc-method,
+.iot-inc-method :is(.ant-row, .ant-form-item-control, .ant-form-item-control-input, .ant-form-item-control-input-content) {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  flex: 1 1 auto;
+}
+.iot-inc-method .ant-form-item-control { max-width: 100%; }
+.io-panel .iot-inc-method textarea.ant-input {
+  flex: 1 1 0;
+  min-height: 220px;
+  max-height: none;
+  padding: 8px 10px;
+  line-height: 1.7;
+  resize: vertical;
+}
+.io-panel .iot-inc-form .ant-form-item-label { padding-bottom: 4px; }
+.iot-inc-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+@media (max-width: 680px) {
+  .iot-inc .io-filters { justify-content: flex-start; }
+  .iot-inc-pair { grid-template-columns: 1fr; }
+  .iot-inc-section { flex-wrap: wrap; gap: 6px; }
+  .io-panel .iot-inc-info .ant-descriptions-item-label { width: auto; }
+}

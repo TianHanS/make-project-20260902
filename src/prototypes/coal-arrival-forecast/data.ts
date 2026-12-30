@@ -3,7 +3,35 @@
  *
  * 首页前 19 条对齐来煤预报查询截图。其后补足到 81 条，便于分页（20 条/页）。
  * 库存煤种名称全局不重复，色值与库存煤种一一对应。
+ * 每条预报带一组化验煤质指标，均为非必填。预报（供应商）煤质不在本页维护。
  */
+
+export type QualityKey = 'moisture' | 'ash' | 'volatile' | 'sulfur' | 'heat';
+
+/** 一组煤质指标。未填写的指标为 null。 */
+export type CoalQuality = Record<QualityKey, number | null>;
+
+/** 煤质指标定义。百分比指标保留 1 位小数，低位热值为整数。 */
+export const QUALITY_FIELDS: ReadonlyArray<{
+  key: QualityKey;
+  label: string;
+  unit: string;
+  integer: boolean;
+}> = [
+  { key: 'moisture', label: '水分', unit: '%', integer: false },
+  { key: 'ash', label: '灰分', unit: '%', integer: false },
+  { key: 'volatile', label: '挥发份', unit: '%', integer: false },
+  { key: 'sulfur', label: '硫分', unit: '%', integer: false },
+  { key: 'heat', label: '低位热值', unit: 'Kcal/kg', integer: true },
+];
+
+export const emptyQuality = (): CoalQuality => ({
+  moisture: null,
+  ash: null,
+  volatile: null,
+  sulfur: null,
+  heat: null,
+});
 
 export interface ForecastRow {
   id: string;
@@ -18,6 +46,8 @@ export interface ForecastRow {
   /** 预报到港日期，同时作为列表「预报时间」 */
   forecastDate: string;
   stockCoalName: string | null;
+  /** 入厂化验煤质。更新后同步库存中对应煤层 */
+  labQuality: CoalQuality;
 }
 
 export interface StockCoal {
@@ -100,7 +130,42 @@ function row(
     supplier,
     forecastDate,
     stockCoalName,
+    labQuality: emptyQuality(),
   };
+}
+
+/** 各煤品种的示例煤质基准：水分、灰分、挥发份、硫分、低位热值 */
+const QUALITY_BASE: Record<string, [number, number, number, number, number]> = {
+  '国信1-5000': [12.5, 18.2, 28.6, 0.6, 4850],
+  '国信1-4500': [14.8, 22.4, 27.3, 0.8, 4420],
+  褐煤: [32.5, 8.6, 42.1, 0.3, 3250],
+  进口煤: [10.2, 14.5, 31.8, 0.4, 4780],
+};
+
+function sampleQuality(variety: string, seed: number): CoalQuality {
+  const base = QUALITY_BASE[variety] ?? QUALITY_BASE['国信1-5000'];
+  const drift = (step: number, span: number) => ((seed * step) % (span * 2 + 1)) - span;
+  const pct = (value: number, offset: number) => Math.max(0.1, Math.round((value + offset) * 10) / 10);
+  return {
+    moisture: pct(base[0], drift(7, 6) / 10),
+    ash: pct(base[1], drift(5, 8) / 10),
+    volatile: pct(base[2], drift(3, 7) / 10),
+    sulfur: pct(base[3], drift(11, 1) / 10),
+    heat: base[4] + drift(37, 60),
+  };
+}
+
+/**
+ * 示例化验煤质覆盖三种回显情形：五项齐全、只填了水分和热值、尚未化验。
+ * 最近三条预报尚未到港，不带化验煤质。
+ */
+function withSampleQuality(item: ForecastRow, index: number): ForecastRow {
+  if (index < 3 || index % 4 === 1) return item;
+  const full = sampleQuality(item.variety, index + 13);
+  const labQuality = index % 4 === 3
+    ? { ...emptyQuality(), moisture: full.moisture, heat: full.heat }
+    : full;
+  return { ...item, labQuality };
 }
 
 function shiftDate(iso: string, days: number) {
@@ -156,7 +221,7 @@ function buildExtraRows(): ForecastRow[] {
   return extra;
 }
 
-export const INITIAL_FORECASTS: ForecastRow[] = [...SEED, ...buildExtraRows()];
+export const INITIAL_FORECASTS: ForecastRow[] = [...SEED, ...buildExtraRows()].map(withSampleQuality);
 
 export function buildCatalog(rows: ForecastRow[]): StockCoal[] {
   const seen = new Set<string>();
@@ -242,4 +307,63 @@ export function assignStockCoal(
 export function clearStockCoal(rows: ForecastRow[], coals: StockCoal[], rowId: string) {
   const nextRows = rows.map((item) => (item.id === rowId ? { ...item, stockCoalName: null } : item));
   return { rows: nextRows, coals: pruneCoals(nextRows, coals) };
+}
+
+/* ================= 煤质指标 ================= */
+
+/** 录入框里的文本草稿，空串表示未填写 */
+export type QualityDraft = Record<QualityKey, string>;
+
+export function formatQualityValue(value: number | null, integer: boolean) {
+  if (value === null) return '';
+  return integer ? String(Math.round(value)) : value.toFixed(1);
+}
+
+export function toQualityDraft(quality: CoalQuality): QualityDraft {
+  const draft = {} as QualityDraft;
+  QUALITY_FIELDS.forEach((field) => {
+    draft[field.key] = formatQualityValue(quality[field.key], field.integer);
+  });
+  return draft;
+}
+
+/** 录入过程中的格式约束：百分比指标最多 1 位小数，低位热值只收整数 */
+export function acceptQualityInput(text: string, integer: boolean) {
+  return integer ? /^\d{0,5}$/.test(text) : /^(\d{1,3}(\.\d?)?)?$/.test(text);
+}
+
+/** 已填写但不大于 0 的指标视为无效；未填写不算错 */
+export function isInvalidQualityText(text: string) {
+  const trimmed = text.trim();
+  return trimmed !== '' && !(Number(trimmed) > 0);
+}
+
+/** 失焦后规整显示：百分比补齐 1 位小数，热值去掉前导 0。无效值原样保留给用户改 */
+export function tidyQualityText(text: string, integer: boolean) {
+  const trimmed = text.trim();
+  if (!trimmed || isInvalidQualityText(trimmed)) return trimmed;
+  return formatQualityValue(Number(trimmed), integer);
+}
+
+export function readQualityDraft(draft: QualityDraft): { quality: CoalQuality; invalid: QualityKey[] } {
+  const quality = emptyQuality();
+  const invalid: QualityKey[] = [];
+  QUALITY_FIELDS.forEach((field) => {
+    const text = draft[field.key].trim();
+    if (!text) return;
+    if (isInvalidQualityText(text)) {
+      invalid.push(field.key);
+      return;
+    }
+    quality[field.key] = Number(formatQualityValue(Number(text), field.integer));
+  });
+  return { quality, invalid };
+}
+
+export function sameQuality(a: CoalQuality, b: CoalQuality) {
+  return QUALITY_FIELDS.every((field) => a[field.key] === b[field.key]);
+}
+
+export function updateLabQuality(rows: ForecastRow[], rowId: string, labQuality: CoalQuality) {
+  return rows.map((item) => (item.id === rowId ? { ...item, labQuality } : item));
 }

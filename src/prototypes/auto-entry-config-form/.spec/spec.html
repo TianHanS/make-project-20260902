@@ -94,7 +94,7 @@
           <ul>
             <li><strong>原型意图：</strong>自动化配置中完成 AER 自动入厂与 WBM 汽车衡无人值守计量配置。WBM 遵循「设备布局及计量要求 → 自动匹配流程/参数 → 编排微调 / 高级」。</li>
             <li><strong>使用场景：</strong>现场实施人员配置入厂登记流程，或通过设备布局及计量要求生成汽车计量流程与默认参数后微调。</li>
-            <li><strong>当前表达：</strong>列表含分类 Tab。AER：双 Tab 表单。WBM：同一抽屉三 Tab，依次为设备布局及计量要求（确认重编排 / 仅保存布局）、流程编排（子流程库）、高级参数配置（按子流程块 + 非流程参数）。</li>
+            <li><strong>当前表达：</strong>列表含分类 Tab。AER：双 Tab 表单。WBM：同一抽屉三 Tab，依次为设备布局及计量要求（确认重编排 / 仅保存布局）、流程编排（子流程库）、高级参数配置（按子流程块 + 非流程参数）。人工入厂登记：单独的「自动化配置」单页表单抽屉（登记成功消息内容 / LED默认设定内容 / 登记后联动）。</li>
           </ul>
         </section>
 
@@ -103,6 +103,7 @@
           <h3>用户确认事实</h3>
           <ul>
             <li>模块类型：AER 自动入厂；WBM 汽车计量。</li>
+            <li>模块类型为「人工入厂登记」的模块需要一个单独的自动化配置表单，共 8 个字段：登记成功消息内容（LED启用、LED推送内容、广播启用、广播内容）、LED默认设定内容（LED启用、LED推送内容）、登记后自动抬杆、信息复位时长；字段编码、默认值与说明见「表单参数」页。</li>
             <li>卡片可用操作：与已上线一致，仅展示<strong>控制设置</strong>、<strong>流程配置</strong>；流程复制本期注释隐藏。流程是否已维护通过「流程配置」按钮状态表达：未维护显示小红点（AER / WBM 均适用）。</li>
             <li>原型落点：目录 <code>auto-entry-config-form</code>（扩展 WBM，不另起原型）。</li>
             <li>WBM：「设备布局及计量要求」是抽屉内第一个 Tab，不再是独立抽屉或 Tab 栏右侧入口。打开抽屉一律默认落在该 Tab（无论是否已配置）；未配置时其余两个 Tab 置灰不可进；「保存并重新设定」后自动匹配执行流程与参数并跳到流程编排；仅「保存」留在本 Tab。保存引起配置回流时保留用户当前所在 Tab。抽屉底栏是唯一一级操作区：布局 Tab 上为「关闭 / 保存 / 保存并重新设定」，另两个 Tab 上为「关闭 / 保存」，Tab 内不再单独放操作行。</li>
@@ -154,8 +155,13 @@
             <li>固废请求IP端口：仅「是否含固废」启用时显示并必填；占位提示「如 192.168.92.1:81」。</li>
             <li>来煤、非煤登记通知默认展示；固废登记通知随「是否含固废」显隐。</li>
             <li>复制流程：同类型 AER、排除自身、二次确认、覆盖目标配置（含场景来源标记）。</li>
-            <li>非 AER / 非 WBM 卡片：控制设置 / 流程配置静态占位。</li>
-            <li>鉴权、真实接口、设备联调、点表、自动卸煤审批、控制操作真实面板不在本期。</li>
+            <li>「人工入厂登记」模块类型编码为 <code>MER</code>（南门入厂点1 / MER-1）：卡片「流程配置」打开自动化配置表单；其「控制设置」仍为静态占位。</li>
+            <li>人工入厂登记消息区对齐 AER「消息通知配置」卡片样式：完整占位符工具条 +「登记成功消息内容」「LED默认设定内容」两张卡片（广播/LED 勾选 + 内容 + 发送测试）；LED默认设定仅 LED 通道。换行占位符为 <code>{/n/}</code>。</li>
+            <li>人工入厂登记表单的推送内容：通道禁用时输入框置灰并保留内容、不校验；通道启用时内容必填。信息复位时长必填，须为大于 0 的整数（秒）。</li>
+            <li>抽屉顺序：先「登记后联动」（登记后自动抬杆、信息复位时长），再「消息通知配置」卡片区。</li>
+            <li>TRA / BIB / SG / VE 卡片：控制设置 / 流程配置静态占位。</li>
+            <li>控制设置：右侧抽屉配置按钮名称/排序/多选控制逻辑/启用/必须录入控制原因/二次确认；入口显隐属后台权限逻辑，本原型不展示。</li>
+            <li>鉴权真实接口、设备联调、自动卸煤审批不在本期。</li>
           </ul>
         </section>
 
@@ -166,12 +172,13 @@
             <li>自动化配置卡片列表（筛选、分页、AER / WBM 与若干其他类型 mock）。</li>
             <li>AER：流程配置右侧抽屉（双 Tab 表单）。</li>
             <li>WBM：单个流程配置抽屉三 Tab（设备布局及计量要求 / 流程编排 / 高级参数）；校验可用，下发/联调占位。</li>
-            <li>控制操作占位提示。</li>
+            <li>控制操作配置右侧抽屉（点表加载、排序/名称/控制逻辑/启用/必须录入原因与二次确认联动）。</li>
+            <li>人工入厂登记（MER）：自动化配置右侧抽屉（消息通知卡片 + 登记后联动，8 个字段，校验与 mock 持久化）。</li>
           </ul>
           <h3>本次不呈现</h3>
           <ul>
             <li>自由编排子流程库、快速配置多模板、全局参数独立抽屉（属旧原型能力）。</li>
-            <li>控制操作真实表单；多场景包（除标准自动入厂外）。</li>
+            <li>多场景包（除标准自动入厂外）；控制操作真实后端联调。</li>
             <li>真实后端 / 设备联调 / 其他模块类型完整配置；WBM 重轻衡切换全量联调。</li>
           </ul>
         </section>
@@ -179,13 +186,14 @@
         <section id="acceptance">
           <h2>验收重点</h2>
           <ul>
-            <li>AER / WBM 卡片两按钮「控制设置 / 流程配置」在卡片底栏同一行展示；控制设置为占位。<strong>顶栏业务分类 Tab</strong>：全部 / 出入厂 / 计量 / 机械采样 / 皮带采样。未维护流程配置显示小红点。</li>
+            <li>AER / WBM 卡片「控制设置 / 流程配置」同排；控制设置打开右侧抽屉并可保存。<strong>顶栏业务分类 Tab</strong>：全部 / 出入厂 / 计量 / 机械采样 / 皮带采样。未维护流程配置显示小红点。</li>
             <li>WBM：空配置打开落在第一个 Tab「设备布局及计量要求」→ 保存并重新设定 → 自动跳到流程编排 / 高级参数 → 保存；「保存」布局仅存场景不影响流程，且留在当前 Tab。</li>
             <li>AER：空配置打开直接进入双 Tab 表单并加载固定默认项。</li>
             <li>基础 / 高级同源字段以「基础参数」标签标识。</li>
             <li>高级 Tab：左侧「入厂流程」导航 + 右侧各步蓝色统一卡片配参（保留顺序编号）；步骤不可增删排序；消息占位符 `{…}` 删除时整段移除。对标现有系统左侧导航交互。</li>
             <li>通知项为截图式消息通知配置（广播启用+内容、LED启用+内容 + 占位符）；道闸控制含「无」；复位含复位消息设定；复位等待默认 15s；道闸复位默认「无」。</li>
             <li>复制到同类型其他模块，二次确认后覆盖并提示。</li>
+            <li>人工入厂登记（MER-1）：未维护时「流程配置」显示小红点；点击打开「自动化配置 · 模块名」抽屉并加载默认值（三个通道均禁用、自动抬杆为否、复位时长 30）；消息区为截图式通知卡片；启用通道后内容必填、可插入占位符与发送测试；保存后红点消失，再次打开回显。</li>
           </ul>
         </section>
       </article>
@@ -208,7 +216,7 @@
                 <td data-label="页面/视图">自动化配置列表</td>
                 <td data-label="页面作用">浏览模块并进入 AER 能力</td>
                 <td data-label="主要模块与内容">筛选（模块名称、模块类型、查询）；卡片网格；AER：流程配置 / 复制流程 / 控制操作；分页</td>
-                <td data-label="示例数据或素材">南门入厂点（全自动入厂）VE-9 / AER 等</td>
+                <td data-label="示例数据或素材">南门入厂点（全自动入厂）AER-9 等；人工入厂登记 MER-1</td>
                 <td data-label="与其他页面的关系">打开流程配置抽屉或复制抽屉</td>
               </tr>
               <tr>
@@ -231,6 +239,13 @@
                 <td data-label="主要模块与内容">源模块只读；目标下拉（同类型排除自身）；确认 → 二次确认 → Message</td>
                 <td data-label="示例数据或素材">同类型 AER mock</td>
                 <td data-label="与其他页面的关系">从列表卡片进入</td>
+              </tr>
+              <tr>
+                <td data-label="页面/视图">人工入厂登记 · 自动化配置抽屉</td>
+                <td data-label="页面作用">维护人工入厂登记完成后的现场提示、道闸联动与信息复位</td>
+                <td data-label="主要模块与内容">标题「自动化配置 · 模块名」；先「登记后联动」（登记后自动抬杆、信息复位时长），再「消息通知配置」（完整占位符 + 登记成功消息内容 / LED默认设定内容两张卡片，含发送测试）；底栏取消 / 保存</td>
+                <td data-label="示例数据或素材">南门入厂点1（MER-1，人工入厂登记）；默认值见「表单参数」页</td>
+                <td data-label="与其他页面的关系">从 MER 卡片「流程配置」进入；约 880px 右侧抽屉</td>
               </tr>
             </tbody>
           </table>
@@ -285,8 +300,28 @@
 
         <h3>高级参数 Tab</h3>
         <p class="hint">Tab 旁小图标，悬停提示：如需改动更多流程信息、各环节消息通知内容，可按入厂登记子流程调整对应参数以达到需要的流程效果。</p>
-        <p>进入后左侧为「入厂流程」导航（01 车辆识别 → 02 登记 → 03 道闸控制 → 04 现场复位还原），右侧按步展示可配参数；点击左侧项滚动并高亮对应区块，右侧滚动时左侧选中态同步。</p>
-        <p class="hint">消息通知：提示「每组可分别设定广播 / LED 是否启用及推送内容；未启用或内容为空则不推送该通道」；各结果通知卡片可「发送测试」（仅已启用且内容非空的通道），变量以「— —」占位；顶部可插入占位符（含换行符号 <code>{/n/}</code>）。</p>
+        <p>进入后左侧为「入厂流程」导航（01 车辆识别 → 02 登记 → 03 道闸控制 → 04 现场复位还原），右侧按步展示可配参数；点击左侧项滚动并高亮对应区块，右侧滚动时左侧选中态同步。已去掉「厂内排队校验」环节。</p>
+        <p class="hint">消息通知：可自定义输入内容，并引用程序变量推送。提示「每组可分别设定广播 / LED 是否启用及推送内容；未启用或内容为空则不推送该通道」；各结果通知卡片可「发送测试」（仅已启用且内容非空的通道），变量以「— —」占位。顶部可插入占位符：来煤日期、车牌号、流水号、卸煤区、采样位、过衡位、平台消息、换行（<code>{/n/}</code>）、票重、矿点名全称、矿点名简称、分配入厂点。</p>
+
+        <h3>非流程参数配置（二级抽屉）</h3>
+        <p>切换到「高级参数配置」Tab 后，Tab 栏右侧显示「非流程参数配置」按钮；点击打开嵌套二级抽屉维护程序启动 / 退出时的 LED 与广播。确定后写回主表单（随主抽屉「保存」一并持久化）。字段对应 <code>noprocess_LED_seton*</code> / <code>noprocess_GB_seton*</code> / <code>noprocess_LED_setoff*</code> / <code>noprocess_GB_setoff*</code>。</p>
+        <table>
+          <thead><tr><th>参数</th><th>控件</th><th>默认假设</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr>
+              <td data-label="参数">程序启动设定</td>
+              <td data-label="控件">消息通知卡片：广播启用+内容、LED启用+内容；占位符工具条</td>
+              <td data-label="默认假设">LED 启用，默认「程序开启！」；广播启用，内容为空（无）</td>
+              <td data-label="说明">程序启动时推送；未启用或内容为空则不推送该通道</td>
+            </tr>
+            <tr>
+              <td data-label="参数">程序退出设定</td>
+              <td data-label="控件">同上</td>
+              <td data-label="默认假设">LED 启用，默认「程序关闭，请等候」；广播启用，内容为空（无）</td>
+              <td data-label="说明">程序退出时推送；未启用或内容为空则不推送该通道</td>
+            </tr>
+          </tbody>
+        </table>
 
         <h4>1. 车辆识别</h4>
         <table>
@@ -296,7 +331,7 @@
               <td data-label="参数">识别结果通知</td>
               <td data-label="控件">消息通知卡片：广播启用+内容、LED启用+内容；占位符工具条</td>
               <td data-label="默认假设">广播/LED 均启用；默认「{车牌号} 正在登记...」</td>
-              <td data-label="说明">非必需，可单独配置；未启用或内容为空则不推送该通道</td>
+              <td data-label="说明">常规识别结果提示；未启用或内容为空则不推送该通道</td>
             </tr>
           </tbody>
         </table>
@@ -322,6 +357,24 @@
               <td data-label="控件">下拉单选</td>
               <td data-label="选项 / 默认">同基础 Tab</td>
               <td data-label="说明">标签「基础参数」；与基础 Tab 双向同步</td>
+            </tr>
+            <tr>
+              <td data-label="参数">车辆已入厂通知</td>
+              <td data-label="控件">消息通知卡片：广播启用+内容、LED启用+内容；占位符工具条</td>
+              <td data-label="选项 / 默认">广播/LED 均启用；默认「{车牌号} 已入厂，请勿重复登记」</td>
+              <td data-label="说明">仅非固废（「是否含固废」禁用）时展示；识别到已完成入厂登记的车辆时推送</td>
+            </tr>
+            <tr>
+              <td data-label="参数">非此入厂点车辆通知</td>
+              <td data-label="控件">同上</td>
+              <td data-label="选项 / 默认">广播/LED 均启用；默认「{车牌号} 非本入厂点车辆，请确认入厂点」</td>
+              <td data-label="说明">仅非固废时展示；识别到归属其他入厂点的车辆时推送</td>
+            </tr>
+            <tr>
+              <td data-label="参数">厂内排队饱和通知【必须启用】</td>
+              <td data-label="控件">消息通知卡片：广播 / LED 固定开启（无勾选），仅编辑内容；占位符工具条</td>
+              <td data-label="选项 / 默认">广播/LED 必须启用且禁止取消；LED「{车牌号} {/n/}厂内已满{/n/}请等候」；广播「厂内已满 请等候」</td>
+              <td data-label="说明">对应 register_LED_isfulled* / register_GB_isfulled*；厂内排队饱和时推送；通道不可关闭，内容可改；内容为空则该通道不推送文案</td>
             </tr>
             <tr>
               <td data-label="参数">来煤、非煤登记成功通知</td>
@@ -363,7 +416,7 @@
           </tbody>
         </table>
 
-        <h4>4. 现场还原复位</h4>
+        <h4>4. 现场复位还原</h4>
         <table>
           <thead><tr><th>参数</th><th>控件</th><th>选项 / 默认</th><th>说明</th></tr></thead>
           <tbody>
@@ -384,6 +437,78 @@
               <td data-label="控件">消息通知卡片：广播启用+内容、LED启用+内容</td>
               <td data-label="选项 / 默认">广播/LED 均启用；LED/广播「排队登记 有序入厂」</td>
               <td data-label="说明">复位完成后的现场消息</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>人工入厂登记 · 自动化配置表单</h3>
+        <p class="hint">适用模块：人工入厂登记（类型编码 <code>MER</code>）。单页表单，无 Tab；消息区对齐 AER「消息通知配置」卡片样式；占位符与 AER 一致（含换行 <code>{/n/}</code>），点击输入框后点选插入，删除时整段移除。LED默认设定内容仅 LED 通道。</p>
+        <table>
+          <thead><tr><th>分组</th><th>参数</th><th>字段编码</th><th>控件</th><th>选项 / 默认</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr>
+              <td data-label="分组">登记成功消息内容</td>
+              <td data-label="参数">LED启用</td>
+              <td data-label="字段编码"><code>manual_LED_entered_enable</code></td>
+              <td data-label="控件">开关</td>
+              <td data-label="选项 / 默认">1 启用；0 禁用（默认）</td>
+              <td data-label="说明">禁用时不推送，推送内容置灰保留</td>
+            </tr>
+            <tr>
+              <td data-label="分组">登记成功消息内容</td>
+              <td data-label="参数">*LED推送内容</td>
+              <td data-label="字段编码"><code>manual_LED_entered</code></td>
+              <td data-label="控件">文本输入 + 占位符</td>
+              <td data-label="选项 / 默认">默认「{车牌号} {/n/}已经入厂{/n/}{采样位}」</td>
+              <td data-label="说明">必填；LED 启用时校验非空</td>
+            </tr>
+            <tr>
+              <td data-label="分组">登记成功消息内容</td>
+              <td data-label="参数">广播启用</td>
+              <td data-label="字段编码"><code>manual_GB_entered_enable</code></td>
+              <td data-label="控件">开关</td>
+              <td data-label="选项 / 默认">1 启用；0 禁用（默认）</td>
+              <td data-label="说明">禁用时不推送，广播内容置灰保留</td>
+            </tr>
+            <tr>
+              <td data-label="分组">登记成功消息内容</td>
+              <td data-label="参数">*广播内容</td>
+              <td data-label="字段编码"><code>manual_GB_entered</code></td>
+              <td data-label="控件">文本输入 + 占位符</td>
+              <td data-label="选项 / 默认">默认「{车牌号} 已经入厂{采样位}」</td>
+              <td data-label="说明">必填；广播启用时校验非空</td>
+            </tr>
+            <tr>
+              <td data-label="分组">LED默认设定内容</td>
+              <td data-label="参数">LED启用</td>
+              <td data-label="字段编码"><code>manual_LED_default_enable</code></td>
+              <td data-label="控件">开关</td>
+              <td data-label="选项 / 默认">1 启用；0 禁用（默认）</td>
+              <td data-label="说明">禁用时不推送，推送内容置灰保留</td>
+            </tr>
+            <tr>
+              <td data-label="分组">LED默认设定内容</td>
+              <td data-label="参数">*LED推送内容</td>
+              <td data-label="字段编码"><code>manual_LED_default</code></td>
+              <td data-label="控件">文本输入 + 占位符</td>
+              <td data-label="选项 / 默认">默认「{车牌号} {/n/}已经入厂{/n/}{采样位}」（按需求原文，与登记成功 LED 内容相同）</td>
+              <td data-label="说明">必填；LED 启用时校验非空</td>
+            </tr>
+            <tr>
+              <td data-label="分组">登记后联动</td>
+              <td data-label="参数">登记后自动抬杆</td>
+              <td data-label="字段编码"><code>barrier_Auto_up</code></td>
+              <td data-label="控件">开关（是 / 否）</td>
+              <td data-label="选项 / 默认">0 否（默认）；1 是</td>
+              <td data-label="说明">完成入厂登记后自动联动道闸抬杆</td>
+            </tr>
+            <tr>
+              <td data-label="分组">登记后联动</td>
+              <td data-label="参数">*信息复位时长 s</td>
+              <td data-label="字段编码"><code>LED_reset_duration</code></td>
+              <td data-label="控件">整数输入（最多 4 位）</td>
+              <td data-label="选项 / 默认">默认 30</td>
+              <td data-label="说明">完成入厂登记并提示对应信息后，间隔多久清除 LED 提示内容；必填，须为大于 0 的整数</td>
             </tr>
           </tbody>
         </table>
@@ -445,11 +570,32 @@
                 <td data-label="后续状态">「流程配置」按钮去掉红点</td>
               </tr>
               <tr>
-                <td data-label="对象/场景">控制操作</td>
-                <td data-label="前置状态">AER 卡片</td>
-                <td data-label="用户操作">点击「控制操作」</td>
-                <td data-label="原型表现">Message：本期仅演示流程配置</td>
-                <td data-label="后续状态">无变更</td>
+                <td data-label="对象/场景">控制设置</td>
+                <td data-label="前置状态">AER / WBM 卡片</td>
+                <td data-label="用户操作">点击「控制设置」→ 改配置 → 保存</td>
+                <td data-label="原型表现">打开控制操作配置右侧抽屉；必须录入原因强制二次确认；保存写入 localStorage</td>
+                <td data-label="后续状态">监测页按启用项加载按钮</td>
+              </tr>
+              <tr>
+                <td data-label="对象/场景">人工入厂登记 · 打开自动化配置</td>
+                <td data-label="前置状态">MER 卡片；未维护时「流程配置」带小红点</td>
+                <td data-label="用户操作">点击「流程配置」</td>
+                <td data-label="原型表现">打开「自动化配置 · 模块名」抽屉；无已存配置加载默认值，已有配置回显</td>
+                <td data-label="后续状态">可编辑</td>
+              </tr>
+              <tr>
+                <td data-label="对象/场景">人工入厂登记 · 通道启用与内容</td>
+                <td data-label="前置状态">自动化配置抽屉</td>
+                <td data-label="用户操作">切换 LED / 广播启用开关；点击已启用的内容输入框后点选占位符</td>
+                <td data-label="原型表现">禁用时内容输入框置灰且保留内容；启用后可编辑，占位符插入到光标位置</td>
+                <td data-label="后续状态">未聚焦或通道禁用时点选占位符不生效</td>
+              </tr>
+              <tr>
+                <td data-label="对象/场景">人工入厂登记 · 保存</td>
+                <td data-label="前置状态">自动化配置抽屉</td>
+                <td data-label="用户操作">点击「保存」</td>
+                <td data-label="原型表现">已启用通道内容为空、信息复位时长为空或不大于 0 时，对应字段标红并在字段下方提示，顶部 Message 提示第一条错误；通过后提示「自动化配置已保存」并关闭</td>
+                <td data-label="后续状态">写入 localStorage；「流程配置」按钮去掉红点</td>
               </tr>
               <tr>
                 <td data-label="对象/场景">复制流程</td>
@@ -476,7 +622,7 @@
   H --> I[落盘 mock / 关闭]
   B -->|复制流程| J[复制抽屉]
   J --> K[二次确认覆盖]
-  B -->|控制操作| L[占位提示]</pre>
+  B -->|控制设置| L[控制操作配置抽屉]</pre>
       </article>
 
       <article class="spec-page" data-spec-page="design" hidden>
@@ -489,7 +635,7 @@
             <li><strong>本原型特有调整：</strong>
               <ul>
                 <li>场景选择：抽屉内卡片支持单选勾选与「选择」按钮，底部可「进入配置」（非二级弹层）。</li>
-                <li>高级参数：左侧入厂流程导航 + 右侧配参区块。</li>
+                <li>高级参数：左侧入厂流程导航 + 右侧配参区块；Tab 栏右侧「非流程参数配置」打开二级抽屉维护程序启动 / 退出 LED 与广播。</li>
                 <li>共享字段：两 Tab 可编且同步，标签「基础参数」标识同源字段。</li>
                 <li>通知：截图式消息通知卡片；广播/LED 各自启用开关 + 内容行内排布 + 占位符插入；未启用或空内容不推送。</li>
                 <li>AER 操作区三按钮同一行完整展示，控制操作为占位。</li>
@@ -509,6 +655,21 @@
           <table>
             <thead><tr><th>日期</th><th>用户决策或变更</th><th>对当前原型的影响</th></tr></thead>
             <tbody>
+              <tr>
+                <td data-label="日期">2026-11-26</td>
+                <td data-label="用户决策或变更">模块类型为人工入厂登记的，增加一个单独的自动化配置表单（登记成功消息内容、LED默认设定内容、登记后自动抬杆、信息复位时长，共 8 个字段）</td>
+                <td data-label="对当前原型的影响">新增 <code>manual-data.ts</code> 与 <code>ManualEntryConfigDrawer</code>；列表增加 MER 模块（南门入厂点1 / MER-1）；「流程配置」打开该表单并纳入未维护小红点；配置按模块存入 <code>aef-manual-entry-configs-v1</code></td>
+              </tr>
+              <tr>
+                <td data-label="日期">2026-11-26</td>
+                <td data-label="用户决策或变更">人工入厂登记模块类型编码为 MER；表单消息区更正为「消息通知配置」卡片样式</td>
+                <td data-label="对当前原型的影响">模块由 VE 改为 <code>MER</code> / 类型名称「人工入厂登记」；消息区改为广播/LED 勾选卡片 + 完整占位符 + 发送测试；LED默认设定仅 LED 通道；抽屉宽度约 880px</td>
+              </tr>
+              <tr>
+                <td data-label="日期">2026-11-26</td>
+                <td data-label="用户决策或变更">人工入厂登记自动化配置中，消息通知配置放到登记后联动下方</td>
+                <td data-label="对当前原型的影响">抽屉自上而下顺序改为：登记后联动 → 消息通知配置</td>
+              </tr>
               <tr>
                 <td data-label="日期">2026-09-20</td>
                 <td data-label="用户决策或变更">默认编排按「先识别再上磅 / 先上磅再识别」两套表对齐，条件插入空磅、来车抬杆、二次核验、司机下车、磅单、对向抬杆、已下磅</td>
@@ -606,8 +767,8 @@
         <section id="impl-boundary">
           <h2>实施边界（确认后执行）</h2>
           <ul>
-            <li><strong>会做：</strong><code>src/prototypes/auto-entry-config-form/</code> 可运行原型：列表、场景选择、双 Tab 表单抽屉、复制流程；mock 持久化。</li>
-            <li><strong>不做：</strong>改写 <code>auto-entry-config</code>；真实控制操作面板；多场景包；后端联调。</li>
+            <li><strong>会做：</strong><code>src/prototypes/auto-entry-config-form/</code> 可运行原型：列表、场景选择、双 Tab 表单抽屉、复制流程、人工入厂登记自动化配置抽屉；mock 持久化。</li>
+            <li><strong>不做：</strong>改写 <code>auto-entry-config</code>；控制操作真实后端联调；多场景包。</li>
           </ul>
         </section>
       </article>

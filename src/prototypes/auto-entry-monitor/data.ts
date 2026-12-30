@@ -24,9 +24,23 @@ export type LogKind =
 export interface ControlAction {
   id: string;
   label: string;
-  /** raise=抬杆，lower=落杆；用于按钮样式与确认文案 */
-  kind: 'raise' | 'lower' | 'custom';
+  kind: 'snapshot' | 'raise' | 'lower' | 'dispatch-plate' | 'custom';
+  pointCode?: string;
+  /** 是否必须录入控制原因（启用时必带二次确认弹窗） */
+  requireReason: boolean;
+  /** 是否二次确认 */
+  requireConfirm: boolean;
 }
+
+/** 控制操作确认表单（原因必填时使用） */
+export interface ControlConfirmPayload {
+  plate?: string;
+  reason: string;
+}
+
+export const CONTROL_REASON_MAX = 20;
+/** @deprecated 使用 CONTROL_REASON_MAX */
+export const DISPATCH_PLATE_REASON_MAX = CONTROL_REASON_MAX;
 
 export interface SystemInfo {
   id: string;
@@ -46,7 +60,7 @@ export interface GatePoint {
   serviceEnabledAt: string | null;
   ledText: string;
   currentPlate: string;
-  /** 随模块配置的控制操作，一般 2 个（道闸抬杆 / 道闸落杆） */
+  /** 随模块配置的控制操作；当前为「下发车牌」 */
   controlActions: ControlAction[];
   /** 模块配置：允许控制本入厂点的设备 IP 白名单 */
   allowedControlIps: string[];
@@ -109,10 +123,24 @@ export const LOG_KIND_LABEL: Record<LogKind, string> = {
   offline: '设备离线',
 };
 
-/** 标准入厂模块默认控制操作：道闸抬杆、道闸落杆 */
+/** 无配置时的默认控制操作（与自动化配置点表默认启用项一致） */
 export const DEFAULT_CONTROL_ACTIONS: ControlAction[] = [
-  { id: 'barrier-raise', label: '道闸抬杆', kind: 'raise' },
-  { id: 'barrier-lower', label: '道闸落杆', kind: 'lower' },
+  {
+    id: 'op-barrier-up',
+    label: '升道闸',
+    kind: 'raise',
+    pointCode: 'YKBarrierGateUp',
+    requireReason: false,
+    requireConfirm: true,
+  },
+  {
+    id: 'op-barrier-down',
+    label: '落道闸',
+    kind: 'lower',
+    pointCode: 'YKBarrierGateDown',
+    requireReason: false,
+    requireConfirm: true,
+  },
 ];
 
 /**
@@ -140,7 +168,10 @@ export function isSamplerFull(stat: SamplerQueueStat): boolean {
   return stat.waitingCount >= stat.maxQueue;
 }
 
-export function createInitialGates(now = new Date()): GatePoint[] {
+export function createInitialGates(
+  now = new Date(),
+  resolveActions: (gateId: string) => ControlAction[] = () => [...DEFAULT_CONTROL_ACTIONS],
+): GatePoint[] {
   const enabledAt = formatDateTime(new Date(now.getTime() - 2 * 60 * 60_000));
   return [
     {
@@ -154,7 +185,7 @@ export function createInitialGates(now = new Date()): GatePoint[] {
       serviceEnabledAt: enabledAt,
       ledText: '欢迎入厂  鲁B·8G267  请驶入 1#车道',
       currentPlate: '鲁B8G267',
-      controlActions: [...DEFAULT_CONTROL_ACTIONS],
+      controlActions: resolveActions('gate-1'),
       allowedControlIps: [CURRENT_DEVICE_IP, '192.168.10.31'],
     },
     {
@@ -168,7 +199,7 @@ export function createInitialGates(now = new Date()): GatePoint[] {
       serviceEnabledAt: enabledAt,
       ledText: '请排队等候  下一位 豫C·19086',
       currentPlate: '豫C19086',
-      controlActions: [...DEFAULT_CONTROL_ACTIONS],
+      controlActions: resolveActions('gate-2'),
       /** 不含当前设备 IP → 演示无控制权限 */
       allowedControlIps: ['192.168.10.41', '192.168.10.42'],
     },
@@ -183,7 +214,7 @@ export function createInitialGates(now = new Date()): GatePoint[] {
       serviceEnabledAt: enabledAt,
       ledText: '欢迎入厂  晋M·66521  请驶入采样',
       currentPlate: '晋M66521',
-      controlActions: [...DEFAULT_CONTROL_ACTIONS],
+      controlActions: resolveActions('gate-3'),
       allowedControlIps: [CURRENT_DEVICE_IP, '192.168.20.31'],
     },
     {
@@ -197,7 +228,7 @@ export function createInitialGates(now = new Date()): GatePoint[] {
       serviceEnabledAt: enabledAt,
       ledText: '设备离线  暂停自动入厂',
       currentPlate: '',
-      controlActions: [...DEFAULT_CONTROL_ACTIONS],
+      controlActions: resolveActions('gate-4'),
       allowedControlIps: ['192.168.20.41'],
     },
   ];

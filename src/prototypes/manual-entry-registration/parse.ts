@@ -81,4 +81,20 @@ export const applyPlan = (plan: CoalPlan) => ({
   planId: plan.id,
 });
 
+/** 计划码扫码回显字段（不含车牌与矿发重量） */
+export const applyPlanScanEcho = (plan: CoalPlan) => ({
+  supplier: plan.supplier,
+  mine: plan.mine,
+  coalType: plan.coalType,
+  productName: plan.productName,
+  transporter: plan.transporter,
+  station: plan.station,
+  shipTime: plan.shipTime,
+  samplePos: plan.samplePos,
+  weighPos: plan.weighPos,
+  unloadArea: plan.unloadArea,
+  planId: plan.id,
+  taskNo: plan.taskNo,
+});
+
 export const planByScan = (planId: string) => findPlan(planId.trim());

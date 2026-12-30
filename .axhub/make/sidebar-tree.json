@@ -1,12 +1,149 @@
 {
   "version": 1,
-  "updatedAt": "2026-10-27T01:48:25.140Z",
+  "updatedAt": "2026-12-25T07:16:47.870Z",
   "prototypes": [
+    {
+      "id": "folder-1798168834171-t5woy0",
+      "kind": "folder",
+      "title": "2027Q1S1",
+      "children": [
+        {
+          "id": "item:prototypes:iot-collection",
+          "kind": "item",
+          "title": "物联采集",
+          "itemKey": "prototypes/iot-collection"
+        },
+        {
+          "id": "item:prototypes:inbound-sampling-task",
+          "kind": "item",
+          "title": "入厂采制对接制样任务",
+          "itemKey": "prototypes/inbound-sampling-task"
+        }
+      ]
+    },
+    {
+      "id": "folder-1793344006533-kw9eap",
+      "kind": "folder",
+      "title": "2026Q4S5",
+      "children": [
+        {
+          "id": "item:prototypes:access-control-management",
+          "kind": "item",
+          "title": "门禁管理（门禁模块重构）",
+          "itemKey": "prototypes/access-control-management"
+        },
+        {
+          "id": "item:prototypes:unmanned-region-management",
+          "kind": "item",
+          "title": "设备管理（区域管理）",
+          "itemKey": "prototypes/unmanned-region-management"
+        },
+        {
+          "id": "folder-unmanned-transfer-dispatch",
+          "kind": "folder",
+          "title": "集控平台-无人转运调度",
+          "children": [
+            {
+              "id": "folder-unmanned-dispatch-control",
+              "kind": "folder",
+              "title": "调度管控",
+              "children": [
+                {
+                  "id": "item:prototypes:workbench-01",
+                  "kind": "item",
+                  "title": "工作台01",
+                  "itemKey": "prototypes/workbench-01"
+                },
+                {
+                  "id": "item:prototypes:data-monitoring",
+                  "kind": "item",
+                  "title": "数据监测",
+                  "itemKey": "prototypes/data-monitoring"
+                },
+                {
+                  "id": "item:prototypes:dispatch-task-management",
+                  "kind": "item",
+                  "title": "任务管理",
+                  "itemKey": "prototypes/dispatch-task-management"
+                },
+                {
+                  "id": "item:prototypes:dispatch-task-management-01",
+                  "kind": "item",
+                  "title": "任务管理01",
+                  "itemKey": "prototypes/dispatch-task-management-01"
+                },
+                {
+                  "id": "item:prototypes:agv-monitoring",
+                  "kind": "item",
+                  "title": "小车监控",
+                  "itemKey": "prototypes/agv-monitoring"
+                },
+                {
+                  "id": "item:prototypes:alarm-query",
+                  "kind": "item",
+                  "title": "报警查询",
+                  "itemKey": "prototypes/alarm-query"
+                },
+                {
+                  "id": "item:prototypes:log-query",
+                  "kind": "item",
+                  "title": "日志查询",
+                  "itemKey": "prototypes/log-query"
+                }
+              ]
+            },
+            {
+              "id": "folder-unmanned-dispatch-config",
+              "kind": "folder",
+              "title": "配置管理",
+              "children": [
+                {
+                  "id": "item:prototypes:site-management",
+                  "kind": "item",
+                  "title": "站点查询",
+                  "itemKey": "prototypes/site-management"
+                },
+                {
+                  "id": "item:prototypes:park-point-management",
+                  "kind": "item",
+                  "title": "停靠点查询",
+                  "itemKey": "prototypes/park-point-management"
+                },
+                {
+                  "id": "item:prototypes:terminal-management",
+                  "kind": "item",
+                  "title": "装卸端管理",
+                  "itemKey": "prototypes/terminal-management"
+                },
+                {
+                  "id": "item:prototypes:address-management",
+                  "kind": "item",
+                  "title": "地址查询",
+                  "itemKey": "prototypes/address-management"
+                },
+                {
+                  "id": "item:prototypes:vehicle-management",
+                  "kind": "item",
+                  "title": "车辆管理",
+                  "itemKey": "prototypes/vehicle-management"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     {
       "id": "folder-1793065659523-qq5hko",
       "kind": "folder",
       "title": "2026Q4S2",
       "children": [
+        {
+          "id": "item:prototypes:coal-blending-plan-view",
+          "kind": "item",
+          "title": "配煤单查看",
+          "itemKey": "prototypes/coal-blending-plan-view"
+        },
         {
           "id": "item:prototypes:auto-entry-monitor",
           "kind": "item",
@@ -20,10 +157,28 @@
           "itemKey": "prototypes/auto-entry-config-form"
         },
         {
+          "id": "item:prototypes:control-ops-examples",
+          "kind": "item",
+          "title": "控制操作例举",
+          "itemKey": "prototypes/control-ops-examples"
+        },
+        {
           "id": "item:prototypes:manual-entry-registration",
           "kind": "item",
-          "title": "人工入厂登记",
+          "title": "人工出入厂登记",
           "itemKey": "prototypes/manual-entry-registration"
+        },
+        {
+          "id": "item:prototypes:vehicle-basic-info",
+          "kind": "item",
+          "title": "车辆基本信息管理",
+          "itemKey": "prototypes/vehicle-basic-info"
+        },
+        {
+          "id": "item:prototypes:vehicle-weigh-monitor",
+          "kind": "item",
+          "title": "汽车计量监控客户端",
+          "itemKey": "prototypes/vehicle-weigh-monitor"
         }
       ]
     },

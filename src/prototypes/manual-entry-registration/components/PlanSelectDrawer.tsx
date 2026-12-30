@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { Button, Drawer, Radio, Select, Space, Table, type ColumnsType } from './ui';
 import {
   PLANS,
+  isTodayCoalPlan,
   uniqueCoalTypes,
   uniqueMines,
   uniqueSuppliers,
@@ -26,6 +27,7 @@ const PlanSelectDrawer: React.FC<Props> = ({ open, onClose, onPick }) => {
   const filtered = useMemo(
     () =>
       PLANS.filter((p) => {
+        if (!isTodayCoalPlan(p)) return false;
         if (supplier && p.supplier !== supplier) return false;
         if (mine && p.mine !== mine) return false;
         if (coalType && p.coalType !== coalType) return false;

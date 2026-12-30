@@ -116,7 +116,7 @@ const modelRecommendations: ModelRecommendation[] = [
         feature: '国产平替，UI/UX 设计能力优秀',
     },
     {
-        name: 'GLM-5.2',
+        name: 'GLM-5.3',
         vendor: '智谱 AI',
         feature: '国产平替，综合能力强，不支持多模态',
     },

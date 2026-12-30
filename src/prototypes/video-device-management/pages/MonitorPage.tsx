@@ -4,8 +4,8 @@
  * 原「视频远程集中监控」与「视频回放查询」两个入口合并为本页。
  * 两个 Tab 共用同一套现网交互：左树分组批量点播 / 摄像头点播到选中分屏，
  * 右下角状态栏提供分屏切换、全屏、全部关闭。
- * 视频回放在此基础上叠加时间筛选与逐窗口独立的播放控制：分屏只到 1 / 4 路，
- * 播放、定位、倍速只作用于当前选中的那个窗口，其余窗口不受影响。
+ * 视频回放默认逐窗口独立控制；底部控制条「是否同播」勾选后，各窗口按查询开始时间对齐，
+ * 播放 / 暂停 / 进度拖拽 / 倍速改为全局控制所有在播窗口。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -51,7 +51,7 @@ import {
 } from '../monitor-data';
 import { MonitorTree } from '../components/MonitorTree';
 import { PlaybackTimeline } from '../components/PlaybackTimeline';
-import { Button, message } from '../components/ui';
+import { Button, Checkbox, message } from '../components/ui';
 
 type TabKey = 'live' | 'playback';
 
@@ -63,7 +63,7 @@ const SPEED_MARKS = [0.5, 1, 1.5, 2];
 
 const fmtSpeed = (value: number) => String(Number(value.toFixed(1)));
 
-/** 单个回放窗口的播放状态：各窗口独立推进，互不影响 */
+/** 单个回放窗口的播放状态；同播开启时由全局控制对齐 */
 interface SlotPlayback {
     cursor: number;
     playing: boolean;
@@ -85,15 +85,46 @@ function useWall(initialIds: string[], slotCount: number, defaultLayout: LayoutS
     return { slots, setSlots, active, setActive, solo, setSolo, layout, setLayout, slotCount };
 }
 
-export function MonitorPage({ data }: { data: DeviceDomainData }) {
+interface MonitorPageProps {
+    data: DeviceDomainData;
+    /** 初始 Tab，默认实时监控 */
+    initialTab?: TabKey;
+    /** 回放初始筛选区间（事件回放场景），不传则为「今天」 */
+    initialRange?: TimeRange;
+    /** 只保留回放，不显示 Tab 切换 */
+    playbackOnly?: boolean;
+    /** 事件回放：区间内视为连续录像 */
+    continuousRecord?: boolean;
+    /** 左侧平铺摄像头列表，不展示分组树 */
+    flatCameraList?: boolean;
+}
+
+export function MonitorPage({
+    data,
+    initialTab = 'live',
+    initialRange: presetRange,
+    playbackOnly = false,
+    continuousRecord = false,
+    flatCameraList = false,
+}: MonitorPageProps) {
     const ordered = useMemo(() => orderCameras(data), [data]);
     const cameraMap = useMemo(() => new Map(ordered.map((item) => [item.camera.id, item])), [ordered]);
     const defaultIds = useMemo(() => ordered.slice(0, 4).map((item) => item.camera.id), [ordered]);
 
-    const [tab, setTab] = useState<TabKey>('live');
+    const [tab, setTab] = useState<TabKey>(playbackOnly ? 'playback' : initialTab);
 
     const live = useWall(defaultIds, SLOT_COUNT, 4);
-    const playback = useWall(defaultIds, PLAYBACK_SLOT_COUNT, 4);
+    const playback = useWall(
+        defaultIds,
+        PLAYBACK_SLOT_COUNT,
+        presetRange && defaultIds.length <= 1 ? 1 : 4,
+    );
+
+    const segmentsOf = (cameraId: string, range: TimeRange): RecordSegment[] => {
+        if (!continuousRecord) return segmentsForRange(cameraId, range);
+        const end = Math.min(range.to, Date.now());
+        return end > range.from ? [{ start: range.from, end }] : [];
+    };
     const wall = tab === 'live' ? live : playback;
     const layout = wall.layout;
 
@@ -102,16 +133,18 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
 
     /* ================= 回放窗口状态（先于点播逻辑声明，供点播复位使用） ================= */
 
-    const initialRange = useMemo(() => quickRange('today'), []);
+    const initialRange = useMemo(() => presetRange ?? quickRange('today'), []);
     const [fromText, setFromText] = useState(() => toLocalInput(initialRange.from));
     const [toText, setToText] = useState(() => toLocalInput(initialRange.to));
-    const [quickKey, setQuickKey] = useState<QuickRangeKey | ''>('today');
+    const [quickKey, setQuickKey] = useState<QuickRangeKey | ''>(presetRange ? '' : 'today');
     const [query, setQuery] = useState<{ range: TimeRange; token: number }>(() => ({
         range: initialRange,
         token: 0,
     }));
     const [loading, setLoading] = useState(false);
     const [speedTip, setSpeedTip] = useState(false);
+    /** 是否同播：开启后各窗口对齐查询开始时间，底部控件全局生效 */
+    const [syncPlay, setSyncPlay] = useState(false);
     const [slotPlay, setSlotPlay] = useState<SlotPlayback[]>(() =>
         Array.from({ length: PLAYBACK_SLOT_COUNT }, () => ({
             cursor: initialRange.from,
@@ -123,11 +156,26 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
     const patchSlotPlay = (slot: number, partial: Partial<SlotPlayback>) =>
         setSlotPlay((prev) => prev.map((item, index) => (index === slot ? { ...item, ...partial } : item)));
 
-    /** 窗口内的起播点：区间起点无录像时落到该路最早一段录像 */
+    /** 对当前分屏内所有有画面的回放窗口统一打补丁 */
+    const patchOccupiedPlay = (partial: Partial<SlotPlayback>) => {
+        setSlotPlay((prev) =>
+            prev.map((item, index) => {
+                if (index >= playback.layout || !playback.slots[index]) return item;
+                return { ...item, ...partial };
+            }),
+        );
+    };
+
+    /** 窗口内的起播点：区间起点无录像时落到该路最早一段录像（独立模式） */
     const startCursorOf = (cameraId: string, range: TimeRange): number => {
-        const segments = segmentsForRange(cameraId, range);
+        const segments = segmentsOf(cameraId, range);
         if (hasRecordAt(segments, range.from)) return range.from;
         return segments.length ? segments[0].start : range.from;
+    };
+
+    /** 开启同播时：全部在播窗口按查询开始时间重新对齐并起播 */
+    const resyncToQuery = (speed = 1) => {
+        patchOccupiedPlay({ cursor: query.range.from, playing: true, speed });
     };
 
     /* ================= 点播 / 分屏（两个 Tab 一致） ================= */
@@ -141,7 +189,20 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
         });
         wall.setActive((slot + 1) % layout);
         if (tab === 'playback') {
-            patchSlotPlay(slot, { cursor: startCursorOf(cameraId, query.range), playing: true });
+            if (syncPlay) {
+                const leaderSlot = Math.min(playback.active, playback.layout - 1);
+                const leader =
+                    slotPlay.find((item, index) => index < playback.layout && playback.slots[index]) ??
+                    slotPlay[leaderSlot] ??
+                    { cursor: query.range.from, playing: true, speed: 1 };
+                patchSlotPlay(slot, {
+                    cursor: leader.cursor,
+                    playing: leader.playing,
+                    speed: leader.speed,
+                });
+            } else {
+                patchSlotPlay(slot, { cursor: startCursorOf(cameraId, query.range), playing: true });
+            }
         }
     };
 
@@ -161,10 +222,16 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
         wall.setActive(picked.length < layout ? picked.length : 0);
         wall.setSolo(-1);
         if (tab === 'playback') {
+            const syncCursor = query.range.from;
+            const syncSpeed =
+                slotPlay.find((item, index) => index < playback.layout && playback.slots[index])?.speed ?? 1;
             setSlotPlay((prev) =>
                 prev.map((item, index) => {
                     const cameraId = picked[index];
                     if (!cameraId) return { ...item, cursor: query.range.from, playing: false };
+                    if (syncPlay) {
+                        return { ...item, cursor: syncCursor, playing: true, speed: syncSpeed };
+                    }
                     return { ...item, cursor: startCursorOf(cameraId, query.range), playing: true };
                 }),
             );
@@ -273,7 +340,7 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
     const playbackIds = playback.slots.slice(0, playback.layout).filter((id): id is string => !!id);
     const segmentMap = useMemo(() => {
         const map = new Map<string, RecordSegment[]>();
-        playbackIds.forEach((id) => map.set(id, segmentsForRange(id, query.range)));
+        playbackIds.forEach((id) => map.set(id, segmentsOf(id, query.range)));
         return map;
     }, [playbackIds.join('|'), query.token]);
 
@@ -303,18 +370,24 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
         setLoading(true);
     };
 
-    /** 加载完成后各窗口各自落到自己最早一段录像并起播 */
+    /** 加载完成后：独立模式各窗口落到自己最早一段；同播模式全部对齐查询开始时间 */
     const playbackSlotsRef = useRef(playback.slots);
     playbackSlotsRef.current = playback.slots;
+    const syncPlayRef = useRef(syncPlay);
+    syncPlayRef.current = syncPlay;
 
     useEffect(() => {
         if (!loading) return;
         const timer = setTimeout(() => {
             setLoading(false);
+            const sync = syncPlayRef.current;
             setSlotPlay((prev) =>
                 prev.map((item, index) => {
                     const cameraId = playbackSlotsRef.current[index];
                     if (!cameraId) return { ...item, cursor: query.range.from, playing: false };
+                    if (sync) {
+                        return { ...item, cursor: query.range.from, playing: true };
+                    }
                     return { ...item, cursor: startCursorOf(cameraId, query.range), playing: true };
                 }),
             );
@@ -330,7 +403,7 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
         setLoading(true);
     }, [tab]);
 
-    /** 播放推进：逐窗口按各自倍速独立走时间游标 */
+    /** 播放推进：按各窗口倍速走游标；同播时倍速已对齐，进度保持一致 */
     useEffect(() => {
         if (tab !== 'playback' || loading) return;
         const step = 250;
@@ -350,18 +423,59 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
         return () => clearInterval(id);
     }, [tab, loading, query.token, query.range.to]);
 
-    /** 播放控制条与时间轴的作用对象：当前选中的那个回放窗口 */
+    /** 播放控制条与时间轴：独立模式只控选中窗口，同播模式全局控制 */
     const activeSlot = Math.min(playback.active, playback.layout - 1);
     const activeCameraId = playback.slots[activeSlot] ?? null;
     const activeCamera = activeCameraId ? cameraMap.get(activeCameraId) : undefined;
-    const activeState = slotPlay[activeSlot] ?? { cursor: query.range.from, playing: false, speed: 1 };
-    const activeControllable = !!activeCameraId && !loading;
+    const firstOccupiedSlot = playback.slots.slice(0, playback.layout).findIndex((id) => !!id);
+    const controlSlot =
+        syncPlay && !activeCameraId && firstOccupiedSlot >= 0 ? firstOccupiedSlot : activeSlot;
+    const activeState = slotPlay[controlSlot] ?? { cursor: query.range.from, playing: false, speed: 1 };
+    const occupiedCount = playback.slots.slice(0, playback.layout).filter(Boolean).length;
+    const controlsControllable = syncPlay
+        ? occupiedCount > 0 && !loading
+        : !!activeCameraId && !loading;
 
-    const seekActive = (ms: number) => {
-        if (!activeControllable) return;
-        patchSlotPlay(activeSlot, {
-            cursor: Math.min(query.range.to, Math.max(query.range.from, ms)),
-        });
+    const clampCursor = (ms: number) => Math.min(query.range.to, Math.max(query.range.from, ms));
+
+    const seekControls = (ms: number) => {
+        if (!controlsControllable) return;
+        const cursor = clampCursor(ms);
+        if (syncPlay) {
+            patchOccupiedPlay({ cursor });
+            return;
+        }
+        patchSlotPlay(activeSlot, { cursor });
+    };
+
+    const togglePlayControls = () => {
+        if (!controlsControllable) return;
+        if (syncPlay) {
+            patchOccupiedPlay({ playing: !activeState.playing });
+            return;
+        }
+        patchSlotPlay(activeSlot, { playing: !activeState.playing });
+    };
+
+    const setSpeedControls = (speed: number) => {
+        if (!controlsControllable) return;
+        if (syncPlay) {
+            patchOccupiedPlay({ speed });
+            return;
+        }
+        patchSlotPlay(activeSlot, { speed });
+    };
+
+    const toggleSyncPlay = (next: boolean) => {
+        setSyncPlay(next);
+        if (!next) return;
+        if (!occupiedCount || loading) {
+            message.info('已开启同播，查询或点播后将按查询开始时间对齐');
+            return;
+        }
+        const speed = activeState.speed || 1;
+        resyncToQuery(speed);
+        message.success('已开启同播，各窗口已按查询开始时间重新同步播放');
     };
 
     const activeTrack = activeCameraId
@@ -502,11 +616,23 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                             ) : (
                                 <button
                                     type="button"
-                                    title={state.playing ? '暂停本窗口' : '播放本窗口'}
+                                    title={
+                                        syncPlay
+                                            ? state.playing
+                                                ? '全局暂停'
+                                                : '全局播放'
+                                            : state.playing
+                                              ? '暂停本窗口'
+                                              : '播放本窗口'
+                                    }
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         wall.setActive(slot);
-                                        patchSlotPlay(slot, { playing: !state.playing });
+                                        if (syncPlay) {
+                                            patchOccupiedPlay({ playing: !state.playing });
+                                        } else {
+                                            patchSlotPlay(slot, { playing: !state.playing });
+                                        }
                                     }}
                                 >
                                     {state.playing ? <Pause size={13} /> : <Play size={13} />}
@@ -551,16 +677,18 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                 onPlayCamera={playCamera}
                 onBatchPlay={batchPlay}
                 actionText={tab === 'live' ? '点播' : '回放'}
+                flat={flatCameraList}
             />
 
             <section className="vdm-mon-content">
                 <header className="vdm-content-head">
                     <div className="vdm-content-title">
-                        <h2>视频监控</h2>
+                        <h2>{playbackOnly ? '视频回放' : '视频监控'}</h2>
                         <span>
                             {tab === 'live' ? '正在播放' : '正在回放'} {playingIds.length} 路 · {layout} 分屏
                         </span>
                     </div>
+                    {playbackOnly ? null : (
                     <div className="vdm-mon-tabs">
                         <button
                             type="button"
@@ -579,6 +707,7 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                             视频回放
                         </button>
                     </div>
+                    )}
                 </header>
 
                 {tab === 'playback' ? (
@@ -643,9 +772,11 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                         <span className="vdm-mon-flow">
                             {tab === 'live'
                                 ? `总流量：${totalFlow ? Math.round(totalFlow / 8).toLocaleString('en-US') : 0}KB/s`
-                                : activeCamera
-                                  ? `选中窗口 ${activeSlot + 1}：${activeCamera.camera.name} · ${fmtDateTime(activeState.cursor)} · 在播 ${playingIds.length} 路`
-                                  : `选中窗口 ${activeSlot + 1}：暂无画面 · 在播 ${playingIds.length} 路`}
+                                : syncPlay
+                                  ? `同播 ${playingIds.length} 路 · ${fmtDateTime(activeState.cursor)} · ${activeState.playing ? '播放中' : '已暂停'} ${fmtSpeed(activeState.speed)}倍`
+                                  : activeCamera
+                                    ? `选中窗口 ${activeSlot + 1}：${activeCamera.camera.name} · ${fmtDateTime(activeState.cursor)} · 在播 ${playingIds.length} 路`
+                                    : `选中窗口 ${activeSlot + 1}：暂无画面 · 在播 ${playingIds.length} 路`}
                         </span>
                         <div className="vdm-mon-statusbar-tools">
                             {tab === 'live' ? (
@@ -716,35 +847,46 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                     <>
                         <div className="vdm-mon-transport">
                             <div className="vdm-mon-transport-left">
+                                <Checkbox checked={syncPlay} onChange={toggleSyncPlay}>
+                                    是否同播
+                                </Checkbox>
                                 <span className="vdm-mon-transport-target">
-                                    控制窗口 {activeSlot + 1}
-                                    {activeCamera ? ` · ${activeCamera.camera.name}` : ' · 未点播'}
+                                    {syncPlay
+                                        ? `全局同播 · ${occupiedCount} 路`
+                                        : `控制窗口 ${activeSlot + 1}${
+                                              activeCamera ? ` · ${activeCamera.camera.name}` : ' · 未点播'
+                                          }`}
                                 </span>
                                 <button
                                     type="button"
-                                    title="本窗口后退 15 秒"
-                                    disabled={!activeControllable}
-                                    onClick={() => seekActive(activeState.cursor - 15000)}
+                                    title={syncPlay ? '全局后退 15 秒' : '本窗口后退 15 秒'}
+                                    disabled={!controlsControllable}
+                                    onClick={() => seekControls(activeState.cursor - 15000)}
                                 >
                                     <RotateCcw size={15} />
                                 </button>
                                 <button
                                     type="button"
                                     className="is-primary"
-                                    title={activeState.playing ? '暂停本窗口' : '播放本窗口'}
-                                    disabled={!activeControllable}
-                                    onClick={() =>
-                                        activeControllable &&
-                                        patchSlotPlay(activeSlot, { playing: !activeState.playing })
+                                    title={
+                                        syncPlay
+                                            ? activeState.playing
+                                                ? '全局暂停'
+                                                : '全局播放'
+                                            : activeState.playing
+                                              ? '暂停本窗口'
+                                              : '播放本窗口'
                                     }
+                                    disabled={!controlsControllable}
+                                    onClick={togglePlayControls}
                                 >
                                     {activeState.playing ? <Pause size={16} /> : <Play size={16} />}
                                 </button>
                                 <button
                                     type="button"
-                                    title="本窗口前进 15 秒"
-                                    disabled={!activeControllable}
-                                    onClick={() => seekActive(activeState.cursor + 15000)}
+                                    title={syncPlay ? '全局前进 15 秒' : '本窗口前进 15 秒'}
+                                    disabled={!controlsControllable}
+                                    onClick={() => seekControls(activeState.cursor + 15000)}
                                 >
                                     <RotateCw size={15} />
                                 </button>
@@ -763,11 +905,9 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                                         step={SPEED_STEP}
                                         value={activeState.speed}
                                         aria-label="倍速播放"
-                                        disabled={!activeControllable}
+                                        disabled={!controlsControllable}
                                         onChange={(e) =>
-                                            patchSlotPlay(activeSlot, {
-                                                speed: Number(Number(e.target.value).toFixed(1)),
-                                            })
+                                            setSpeedControls(Number(Number(e.target.value).toFixed(1)))
                                         }
                                         onMouseDown={() => setSpeedTip(true)}
                                         onMouseUp={() => setSpeedTip(false)}
@@ -789,10 +929,7 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                                             <span
                                                 key={item}
                                                 className={activeState.speed === item ? 'is-active' : ''}
-                                                onClick={() =>
-                                                    activeControllable &&
-                                                    patchSlotPlay(activeSlot, { speed: item })
-                                                }
+                                                onClick={() => setSpeedControls(item)}
                                             >
                                                 {item}倍
                                             </span>
@@ -807,7 +944,8 @@ export function MonitorPage({ data }: { data: DeviceDomainData }) {
                             track={activeTrack}
                             slotIndex={activeSlot}
                             cursor={activeState.cursor}
-                            onSeek={seekActive}
+                            syncMode={syncPlay}
+                            onSeek={seekControls}
                         />
                     </>
                 ) : null}

@@ -288,10 +288,10 @@ export function defByCode(code: SubProcessCode) {
 }
 
 export const INITIAL_MODULES: ModuleItem[] = [
-    { id: 'm-ve9', name: '南门入厂点（全自动入厂）', code: 'VE-9', type: 'AER', typeName: '自动入厂' },
-    { id: 'm-ve2', name: '南门入厂点（自助入厂）', code: 'VE-2', type: 'AER', typeName: '自动入厂' },
-    { id: 'm-ve4', name: '出厂点（自动）', code: 'VE-4', type: 'AER', typeName: '自动入厂' },
-    { id: 'm-ve10', name: '北门入厂点（全自动）', code: 'VE-10', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer9', name: '南门入厂点（全自动入厂）', code: 'AER-9', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer2', name: '南门入厂点（自助入厂）', code: 'AER-2', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer4', name: '出厂点（自动）', code: 'AER-4', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer10', name: '北门入厂点（全自动）', code: 'AER-10', type: 'AER', typeName: '自动入厂' },
     { id: 'm-wbm1', name: '1#汽车衡', code: 'WBM-1', type: 'WBM', typeName: '汽车计量' },
     { id: 'm-wbm2', name: '2#汽车衡', code: 'WBM-2', type: 'WBM', typeName: '汽车计量' },
     { id: 'm-ve1', name: '南门入厂点1', code: 'VE-1', type: 'VE', typeName: '汽车入厂点' },

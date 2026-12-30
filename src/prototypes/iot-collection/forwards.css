@@ -1,0 +1,50 @@
+.io-panel .fw-form .ant-form-item { margin-bottom: 12px; }
+.io-tm-form .io-tm-section { margin: 10px 0 8px; }
+.fw-note { grid-column: 2; margin: -14px 0 6px 116px; font-size: 12px; color: #7a889c; }
+.fw-test, .fw-test span { display: flex; align-items: center; gap: 6px; }
+.fw-test { flex-wrap: wrap; gap: 12px; margin: 0 0 6px 116px; color: #7a889c; }
+.fw-ok { color: #159563; }
+.fw-fail { color: #d9483f; }
+.fw-stale { color: #c86a14; }
+.fw-scope, .fw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 30px; margin-bottom: 8px; }
+.fw-bar .ant-btn-link, .fw-scope .ant-btn-link { padding-inline: 4px; }
+.fw-scope .ant-btn { min-width: 88px; }
+.fw-scope.is-error { outline: 1px solid #d9483f; outline-offset: 4px; }
+.fw-scope-sum { display: flex; align-items: stretch; gap: 8px; }
+.fw-scope-sum span { display: flex; align-items: baseline; gap: 6px; min-width: 108px; padding: 4px 10px; border: 1px solid var(--rule); background: #f7faff; }
+.fw-scope-sum small { color: #7a889c; }
+.fw-scope-sum b { font-size: 16px; font-variant-numeric: tabular-nums; color: #1f3b66; }
+.fw-end { margin-left: auto; }
+.fw-muted { color: #7a889c; }
+p.fw-muted { margin: 6px 0 0; font-size: 12px; }
+.fw-picker { display: grid; grid-template-columns: 280px minmax(0, 1fr); border: 1px solid var(--rule); }
+.fw-tree { height: 400px; overflow: auto; padding: 6px; border-right: 1px solid var(--rule); background: #fafcff; }
+.fw-points { min-width: 0; padding: 8px; overflow: auto; max-height: 420px; }
+.fw-picker-drawer .fw-picker { min-height: min(560px, calc(100vh - 230px)); }
+.fw-picker-drawer .fw-tree { height: min(560px, calc(100vh - 230px)); }
+.fw-picker-drawer .fw-points { max-height: min(580px, calc(100vh - 210px)); }
+.fw-points .ant-table-cell { white-space: nowrap; }
+.fw-node { display: flex; align-items: center; gap: 6px; padding-left: 24px; border-radius: 3px; }
+.fw-node:has(.fw-expand) { padding-left: 2px; }
+.fw-node.fw-leaf { padding-left: 42px; }
+.fw-node:hover { background: #f0f5fd; }
+.fw-node.on { background: #e6f0ff; }
+.fw-node button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.fw-node .fw-expand { display: grid; place-items: center; width: 16px; height: 24px; flex: none; color: #7a889c; }
+.fw-node .fw-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 0; text-align: left; }
+.fw-node.on .fw-name { color: var(--blue); }
+.fw-name span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fw-name small { color: #8a97aa; font-variant-numeric: tabular-nums; }
+.io-shell .fw-link { padding: 0; }
+.fw-title { display: flex; align-items: center; gap: 6px; }
+.fw-title > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fw-title .ant-tag { margin: 0; flex: none; }
+@media (max-width: 700px) {
+  .fw-note { grid-column: 1; }
+  .fw-picker { grid-template-columns: minmax(0, 1fr); }
+  .fw-tree, .fw-picker-drawer .fw-tree { height: 200px; }
+  .fw-picker-drawer .fw-picker { min-height: 0; }
+  .fw-picker-drawer .fw-points { max-height: none; }
+  .fw-test { margin-left: 0; }
+  .fw-scope-sum { width: 100%; }
+}

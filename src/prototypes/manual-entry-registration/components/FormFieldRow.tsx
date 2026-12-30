@@ -1,5 +1,5 @@
 /**
- * 表单字段行：只读下划线 / 可编辑 InputNumber / Select
+ * 表单字段行：圆角描边只读框 / 可编辑 InputNumber / Select
  */
 import React from 'react';
 import { InputNumber, Select } from './ui';
@@ -26,7 +26,7 @@ const FormFieldRow: React.FC<Props> = ({
   required,
   editable,
   value,
-  emptyText = '—',
+  emptyText = '请输入',
   numberValue,
   onNumberChange,
   selectValue,

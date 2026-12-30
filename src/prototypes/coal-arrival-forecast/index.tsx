@@ -2,7 +2,7 @@
  * @name 来煤预报查询
  *
  * 按入厂登记编号、车船名、预报到港日期、航次、供应商查询来煤预报。
- * 行内配置库存煤种和全局唯一色值。
+ * 行内配置库存煤种和全局唯一色值，并维护化验煤质指标。
  */
 import React, { useMemo, useState } from 'react';
 import { App, Button, ConfigProvider, DatePicker, Input, Table, Tooltip } from 'antd';
@@ -15,7 +15,10 @@ import {
   assignStockCoal,
   buildCatalog,
   clearStockCoal,
+  sameQuality,
+  updateLabQuality,
   validateStockAssignment,
+  type CoalQuality,
   type ForecastRow,
   type StockCoal,
 } from './data';
@@ -93,7 +96,7 @@ const CoalArrivalForecast: React.FC = () => {
     setPage(1);
   };
 
-  const handleSave = (name: string, color: string) => {
+  const handleSave = (name: string, color: string, labQuality: CoalQuality) => {
     if (!editing) return;
     const result = validateStockAssignment(name, color, coals);
     if (!result.ok) {
@@ -102,12 +105,16 @@ const CoalArrivalForecast: React.FC = () => {
     }
     const previous = coals.find((item) => item.name === result.name);
     const next = assignStockCoal(rows, coals, editing.id, result.name, result.color);
-    setRows(next.rows);
+    setRows(updateLabQuality(next.rows, editing.id, labQuality));
     setCoals(next.coals);
     const count = next.rows.filter((item) => item.stockCoalName === result.name).length;
-    if (!previous) message.success(`已新增库存煤种「${result.name}」，并配置到本条预报`);
-    else if (previous.color !== result.color) message.success(`已更新「${result.name}」色值，同步 ${count} 条预报`);
-    else message.success(`已配置库存煤种「${result.name}」`);
+    const notes: string[] = [];
+    if (!previous) notes.push(`已新增库存煤种「${result.name}」，并配置到本条预报`);
+    else if (previous.color !== result.color) notes.push(`已更新「${result.name}」色值，同步 ${count} 条预报`);
+    else notes.push(`已配置库存煤种「${result.name}」`);
+    // 化验煤质有变化时，库存中关联本预报的煤层一并更新
+    if (!sameQuality(editing.labQuality, labQuality)) notes.push('化验煤质已同步至库存对应煤层');
+    message.success(notes.join('；'));
     setEditingId(null);
   };
 

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "themeId": "ibm",
+  "sourceCommit": "0fa70b810ff51d98fe1c142243c45ed008cd7ab0",
+  "files": [
+    {
+      "path": "DESIGN.md",
+      "hash": "sha256:46f6fd65b5e7524fed1133b9b3c0dd619f9a0f145fbb2b87f3675c701a88f3bd"
+    },
+    {
+      "path": "SOURCE.md",
+      "hash": "sha256:3cda3ab0147a65edb334a10f34731acc4107014f130d2fb04e13ff7acd5a2a4f"
+    },
+    {
+      "path": "_runtime/DesignMdBatchShowcase/base.css",
+      "hash": "sha256:98414363d97e5262bb0e14d507aa32b04b36233726d26127a60daa32f3382f26"
+    },
+    {
+      "path": "_runtime/DesignMdBatchShowcase/headerLinks.ts",
+      "hash": "sha256:527a4eda89a06eaec92b351e8c8882ba19ead3c840d8647dd371f2ad5b02a0c6"
+    },
+    {
+      "path": "_runtime/DesignMdBatchShowcase/index.tsx",
+      "hash": "sha256:6482b563ee9676908d380567bd91b5406a2c64ed1386c54849e72b1993380d9e"
+    },
+    {
+      "path": "assets/official-homepage.webp",
+      "hash": "sha256:ad54f4534749c5d7ac23429f372a86305025381fa295f938e8f8c9818a5ae42c"
+    },
+    {
+      "path": "assets/preview.html",
+      "hash": "sha256:eed9d3d3a73d619a1c02ccac766ad33a8e026aafdc7b063fc7eb5e8beffcbcdb"
+    },
+    {
+      "path": "assets/tokens.json",
+      "hash": "sha256:0c92d46305fb65e067f00d9e1ff690b218645a980e119027dbd9e5c23cdb6b72"
+    },
+    {
+      "path": "index.tsx",
+      "hash": "sha256:643ae69c54e90a65c7b33321bd0e7ba53b9b1011d36630ca571be79a239ba3fb"
+    },
+    {
+      "path": "style.css",
+      "hash": "sha256:052230b468569e639ae28aa12fe60d71b46597586a32d56e9ebf7b9262e1f2e3"
+    },
+    {
+      "path": "theme.json",
+      "hash": "sha256:3bcf09055d615d521b14c159568ef7449360167dbd87045620a1f225ebf23af8"
+    },
+    {
+      "path": "tw.css",
+      "hash": "sha256:86a93a8d4a688afe593cf8314ad28e9f4811121f66ec3b5d688bad043d6481a4"
+    }
+  ]
+}

@@ -154,6 +154,75 @@ export function Tag({
   return <span className={`aem-tag aem-tag-${color}`}>{children}</span>;
 }
 
+/* ---------------- Modal ---------------- */
+export function Modal({
+  open,
+  title,
+  width = 440,
+  okText = '确认',
+  cancelText = '取消',
+  okDisabled = false,
+  onOk,
+  onCancel,
+  children,
+}: {
+  open: boolean;
+  title: React.ReactNode;
+  width?: number;
+  okText?: string;
+  cancelText?: string;
+  okDisabled?: boolean;
+  onOk: () => void;
+  onCancel: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onCancel]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="aem-modal-root" role="presentation">
+      <div className="aem-modal-mask" onClick={onCancel} />
+      <div
+        className="aem-modal"
+        role="dialog"
+        aria-modal="true"
+        style={{ width }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="aem-modal-header">
+          <h3 className="aem-modal-title">{title}</h3>
+          <button type="button" className="aem-modal-close" aria-label="关闭" onClick={onCancel}>
+            ×
+          </button>
+        </div>
+        <div className="aem-modal-body">{children}</div>
+        <div className="aem-modal-footer">
+          <button type="button" className="aem-btn aem-btn-default" onClick={onCancel}>
+            {cancelText}
+          </button>
+          <button
+            type="button"
+            className="aem-btn aem-btn-primary"
+            disabled={okDisabled}
+            onClick={onOk}
+          >
+            {okText}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /* ---------------- Popconfirm ---------------- */
 export function Popconfirm({
   open,

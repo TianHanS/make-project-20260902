@@ -19,6 +19,8 @@ interface MonitorTreeProps {
     onBatchPlay: (cameraIds: string[]) => void;
     /** 点播动作文案：实时监控为「点播」，视频回放为「回放」 */
     actionText?: string;
+    /** 平铺摄像头列表，不展示分组层级 */
+    flat?: boolean;
 }
 
 export function MonitorTree({
@@ -28,6 +30,7 @@ export function MonitorTree({
     onPlayCamera,
     onBatchPlay,
     actionText = '点播',
+    flat = false,
 }: MonitorTreeProps) {
     const [keyword, setKeyword] = useState('');
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -150,13 +153,28 @@ export function MonitorTree({
                         播放 {playingIds.length}/{capacity}
                     </span>
                 </div>
-                <SearchInput value={keyword} onChange={setKeyword} placeholder="搜索分组或摄像头名称" />
+                <SearchInput
+                    value={keyword}
+                    onChange={setKeyword}
+                    placeholder={flat ? '搜索摄像头名称' : '搜索分组或摄像头名称'}
+                />
             </div>
 
-            <div className="vdm-tree-body">{renderNodes(tree)}</div>
+            <div className="vdm-tree-body">
+                {flat
+                    ? data.cameras
+                          .filter((camera) => !key || camera.name.includes(key))
+                          .sort((a, b) => a.sort - b.sort)
+                          .map((camera) => renderCamera(camera, 0))
+                    : renderNodes(tree)}
+            </div>
 
             <div className="vdm-mon-pane-foot">
-                <span>分组按分屏数量批量{actionText}，摄像头{actionText}到选中分屏</span>
+                <span>
+                    {flat
+                        ? `点击摄像头${actionText}到选中分屏`
+                        : `分组按分屏数量批量${actionText}，摄像头${actionText}到选中分屏`}
+                </span>
             </div>
         </aside>
     );

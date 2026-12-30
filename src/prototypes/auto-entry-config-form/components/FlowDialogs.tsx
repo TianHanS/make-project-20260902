@@ -14,6 +14,7 @@ import {
     resolveEnterPointName,
     createStandardSceneValues,
 } from '../data';
+import { AerNonFlowDrawer } from './AerNonFlowDrawer';
 import { Button, Checkbox, Drawer, Field, Input, Select, Switch, message } from './ui';
 
 function BasicParamTag() {
@@ -84,18 +85,22 @@ function deleteAdjacentPlaceholder(
     return null;
 }
 
-function NotifyTextInput({
+export function NotifyTextInput({
     value,
     onChange,
     onFocusField,
     placeholder,
     disabled,
+    className = '',
+    id,
 }: {
     value: string;
     onChange: (v: string) => void;
     onFocusField: (el: HTMLInputElement) => void;
     placeholder?: string;
     disabled?: boolean;
+    className?: string;
+    id?: string;
 }) {
     const ref = useRef<HTMLInputElement>(null);
 
@@ -112,7 +117,8 @@ function NotifyTextInput({
     return (
         <input
             ref={ref}
-            className="ae-input"
+            id={id}
+            className={`ae-input${className ? ` ${className}` : ''}`}
             value={value}
             disabled={disabled}
             placeholder={placeholder}
@@ -157,7 +163,12 @@ function renderTestContent(template: string): string {
         .trim();
 }
 
-function channelEnabled(value: NotifyItem, field: 'broadcast' | 'led'): boolean {
+function channelEnabled(
+    value: NotifyItem,
+    field: 'broadcast' | 'led',
+    channelsRequired?: boolean,
+): boolean {
+    if (channelsRequired) return true;
     return field === 'broadcast' ? value.broadcastEnabled : value.ledEnabled;
 }
 
@@ -170,6 +181,8 @@ function MessageNotifySection({
         value: NotifyItem;
         onChange: (v: NotifyItem) => void;
         disabled?: boolean;
+        /** 广播 / LED 必须启用：不展示勾选，禁止关闭 */
+        channelsRequired?: boolean;
         ledPlaceholder?: string;
         broadcastPlaceholder?: string;
     }>;
@@ -177,18 +190,30 @@ function MessageNotifySection({
     const focusRef = useRef<{ target: FocusTarget; el: HTMLInputElement } | null>(null);
     const [focusKey, setFocusKey] = useState<string | null>(null);
 
+    const commitNotify = (
+        item: (typeof items)[number],
+        partial: Partial<NotifyItem>,
+    ) => {
+        const next = { ...item.value, ...partial };
+        if (item.channelsRequired) {
+            next.broadcastEnabled = true;
+            next.ledEnabled = true;
+        }
+        item.onChange(next);
+    };
+
     const insertToken = (token: string) => {
         const cur = focusRef.current;
         if (!cur) return;
         const item = items.find((i) => i.key === cur.target.cardKey);
         if (!item || item.disabled) return;
         const field = cur.target.field;
-        if (!channelEnabled(item.value, field)) return;
+        if (!channelEnabled(item.value, field, item.channelsRequired)) return;
         const el = cur.el;
         const start = el.selectionStart ?? item.value[field].length;
         const end = el.selectionEnd ?? item.value[field].length;
         const nextText = item.value[field].slice(0, start) + token + item.value[field].slice(end);
-        item.onChange({ ...item.value, [field]: nextText });
+        commitNotify(item, { [field]: nextText });
         const caret = start + token.length;
         requestAnimationFrame(() => {
             el.focus();
@@ -198,7 +223,8 @@ function MessageNotifySection({
 
     const sendTest = (item: (typeof items)[number]) => {
         if (item.disabled) return;
-        const { broadcastEnabled, ledEnabled } = item.value;
+        const broadcastEnabled = item.channelsRequired || item.value.broadcastEnabled;
+        const ledEnabled = item.channelsRequired || item.value.ledEnabled;
         if (!broadcastEnabled && !ledEnabled) {
             message.warning('请先启用广播或 LED 后再发送测试');
             return;
@@ -246,7 +272,7 @@ function MessageNotifySection({
                     消息通知配置
                 </h4>
                 <p>
-                    每组可分别设定广播 / LED 是否启用及推送内容；未启用或内容为空则不推送该通道
+                    每组可分别设定广播 / LED 是否启用及推送内容；未启用或内容为空则不推送该通道。标有「必须启用」的通知广播与 LED 固定开启，不可取消。
                 </p>
             </header>
 
@@ -273,19 +299,26 @@ function MessageNotifySection({
 
             <div className={`ae-msg-grid${items.length === 1 ? ' is-single' : ''}`}>
                 {items.map((item) => {
+                    const required = !!item.channelsRequired;
                     const anyChannelOn =
-                        item.value.broadcastEnabled || item.value.ledEnabled;
-                    const broadcastOff = !!item.disabled || !item.value.broadcastEnabled;
-                    const ledOff = !!item.disabled || !item.value.ledEnabled;
+                        required || item.value.broadcastEnabled || item.value.ledEnabled;
+                    const broadcastOff =
+                        !!item.disabled || (!required && !item.value.broadcastEnabled);
+                    const ledOff = !!item.disabled || (!required && !item.value.ledEnabled);
                     return (
                         <article
                             key={item.key}
                             className={`ae-msg-card${item.disabled ? ' is-disabled' : ''}${
-                                focusKey?.startsWith(item.key) ? ' is-active' : ''
-                            }`}
+                                required ? ' is-required-channels' : ''
+                            }${focusKey?.startsWith(item.key) ? ' is-active' : ''}`}
                         >
                             <div className="ae-msg-card-title-row">
-                                <h5>{item.title}</h5>
+                                <h5>
+                                    {item.title}
+                                    {required ? (
+                                        <span className="ae-msg-required-tag">必须启用</span>
+                                    ) : null}
+                                </h5>
                                 <Button
                                     size="small"
                                     disabled={!!item.disabled || !anyChannelOn}
@@ -300,21 +333,23 @@ function MessageNotifySection({
                                     focusKey === `${item.key}:broadcast` ? ' is-focus' : ''
                                 }${broadcastOff && !item.disabled ? ' is-off' : ''}`}
                             >
-                                <Checkbox
-                                    checked={item.value.broadcastEnabled}
-                                    onChange={(broadcastEnabled) =>
-                                        item.onChange({ ...item.value, broadcastEnabled })
-                                    }
-                                >
-                                    广播
-                                </Checkbox>
+                                {required ? (
+                                    <span className="ae-msg-channel-label">广播</span>
+                                ) : (
+                                    <Checkbox
+                                        checked={item.value.broadcastEnabled}
+                                        onChange={(broadcastEnabled) =>
+                                            commitNotify(item, { broadcastEnabled })
+                                        }
+                                    >
+                                        广播
+                                    </Checkbox>
+                                )}
                                 <NotifyTextInput
                                     value={item.value.broadcast}
                                     disabled={broadcastOff}
                                     placeholder={item.broadcastPlaceholder ?? '广播内容'}
-                                    onChange={(broadcast) =>
-                                        item.onChange({ ...item.value, broadcast })
-                                    }
+                                    onChange={(broadcast) => commitNotify(item, { broadcast })}
                                     onFocusField={(el) => {
                                         focusRef.current = {
                                             target: { cardKey: item.key, field: 'broadcast' },
@@ -329,19 +364,23 @@ function MessageNotifySection({
                                     focusKey === `${item.key}:led` ? ' is-focus' : ''
                                 }${ledOff && !item.disabled ? ' is-off' : ''}`}
                             >
-                                <Checkbox
-                                    checked={item.value.ledEnabled}
-                                    onChange={(ledEnabled) =>
-                                        item.onChange({ ...item.value, ledEnabled })
-                                    }
-                                >
-                                    LED
-                                </Checkbox>
+                                {required ? (
+                                    <span className="ae-msg-channel-label">LED</span>
+                                ) : (
+                                    <Checkbox
+                                        checked={item.value.ledEnabled}
+                                        onChange={(ledEnabled) =>
+                                            commitNotify(item, { ledEnabled })
+                                        }
+                                    >
+                                        LED
+                                    </Checkbox>
+                                )}
                                 <NotifyTextInput
                                     value={item.value.led}
                                     disabled={ledOff}
                                     placeholder={item.ledPlaceholder ?? 'LED 推送内容'}
-                                    onChange={(led) => item.onChange({ ...item.value, led })}
+                                    onChange={(led) => commitNotify(item, { led })}
                                     onFocusField={(el) => {
                                         focusRef.current = {
                                             target: { cardKey: item.key, field: 'led' },
@@ -405,6 +444,7 @@ export function FlowConfigDrawer({
     const [values, setValues] = useState<FlowFormValues>(createStandardSceneValues());
     const [tab, setTab] = useState<'basic' | 'advanced'>('basic');
     const [activeStep, setActiveStep] = useState<FlowStepId>('identify');
+    const [nonFlowOpen, setNonFlowOpen] = useState(false);
     const sectionRefs = useRef<Record<FlowStepId, HTMLElement | null>>({
         identify: null,
         register: null,
@@ -430,6 +470,7 @@ export function FlowConfigDrawer({
         }
         setTab('basic');
         setActiveStep('identify');
+        setNonFlowOpen(false);
     }, [open, module?.id, initial]);
 
     useEffect(() => {
@@ -460,6 +501,8 @@ export function FlowConfigDrawer({
 
     const showAshNotify = values.includeAsh;
     const showAshIpPort = values.includeAsh;
+    /** 非固废（是否含固废=禁用）时，在登记环节展示「车辆已入厂 / 非此入厂点车辆」通知 */
+    const showNonAshIdentifyNotify = !values.includeAsh;
     const enterPointOptions = ENTER_POINT_OPTIONS;
 
     const patchIncludeAsh = (includeAsh: boolean) => {
@@ -501,6 +544,7 @@ export function FlowConfigDrawer({
     if (!module) return null;
 
     return (
+        <>
         <Drawer
             open={open}
             title={`流程配置 · ${module.name}`}
@@ -518,7 +562,7 @@ export function FlowConfigDrawer({
             }
         >
             <div className="aef-form-layer">
-                    <div className="aef-tabs" role="tablist">
+                    <div className="aef-tabs aef-tabs--with-aside" role="tablist">
                         <button
                             type="button"
                             role="tab"
@@ -543,6 +587,15 @@ export function FlowConfigDrawer({
                                 <HelpCircle size={14} />
                             </span>
                         </button>
+                        {tab === 'advanced' ? (
+                            <button
+                                type="button"
+                                className="wbm-tabs-aside-btn aef-tabs-aside-btn"
+                                onClick={() => setNonFlowOpen(true)}
+                            >
+                                非流程参数配置
+                            </button>
+                        ) : null}
                     </div>
 
                     <div className={`aef-form-scroll${tab === 'advanced' ? ' aef-form-scroll--aer-adv' : ''}`}>
@@ -637,7 +690,11 @@ export function FlowConfigDrawer({
                                     sectionRefs.current.identify = el;
                                 }}
                             >
-                                <StepBlockHead index={1} title="车辆识别" desc="识别结果通知" />
+                                <StepBlockHead
+                                    index={1}
+                                    title="车辆识别"
+                                    desc="识别结果通知"
+                                />
                                 <div className="aef-step-body">
                                     <MessageNotifySection
                                         items={[
@@ -645,9 +702,8 @@ export function FlowConfigDrawer({
                                                 key: 'identify',
                                                 title: '识别结果通知',
                                                 value: values.identifyNotify,
-                                                onChange: (identifyNotify) => patch({ identifyNotify }),
-                                                ledPlaceholder: '{车牌号} 正在登记...',
-                                                broadcastPlaceholder: '{车牌号} 正在登记...',
+                                                onChange: (identifyNotify) =>
+                                                    patch({ identifyNotify }),
                                             },
                                         ]}
                                     />
@@ -727,6 +783,51 @@ export function FlowConfigDrawer({
                                 </div>
                                 <MessageNotifySection
                                     items={[
+                                        ...(showNonAshIdentifyNotify
+                                            ? [
+                                                  {
+                                                      key: 'identify-entered',
+                                                      title: '车辆已入厂通知',
+                                                      value: values.identifyAlreadyEnteredNotify,
+                                                      onChange: (
+                                                          identifyAlreadyEnteredNotify: NotifyItem,
+                                                      ) =>
+                                                          patch({
+                                                              identifyAlreadyEnteredNotify,
+                                                          }),
+                                                  },
+                                                  {
+                                                      key: 'identify-wrong-gate',
+                                                      title: '非此入厂点车辆通知',
+                                                      value: values.identifyWrongGateNotify,
+                                                      onChange: (
+                                                          identifyWrongGateNotify: NotifyItem,
+                                                      ) =>
+                                                          patch({ identifyWrongGateNotify }),
+                                                  },
+                                              ]
+                                            : []),
+                                        {
+                                            key: 'queue-saturated',
+                                            title: '厂内排队饱和通知',
+                                            channelsRequired: true,
+                                            value: {
+                                                ...values.queueSaturatedNotify,
+                                                broadcastEnabled: true,
+                                                ledEnabled: true,
+                                            },
+                                            onChange: (next: NotifyItem) =>
+                                                patch({
+                                                    queueSaturatedNotify: {
+                                                        ...next,
+                                                        broadcastEnabled: true,
+                                                        ledEnabled: true,
+                                                    },
+                                                }),
+                                            ledPlaceholder:
+                                                '{车牌号} {/n/}厂内已满{/n/}请等候',
+                                            broadcastPlaceholder: '厂内已满 请等候',
+                                        },
                                         {
                                             key: 'coal-ok',
                                             title: '来煤、非煤登记成功通知',
@@ -884,6 +985,22 @@ export function FlowConfigDrawer({
                     </div>
                 </div>
         </Drawer>
+        <AerNonFlowDrawer
+            open={nonFlowOpen}
+            initial={{
+                programStartNotify: values.programStartNotify,
+                programExitNotify: values.programExitNotify,
+            }}
+            onClose={() => setNonFlowOpen(false)}
+            onSave={(next) => {
+                patch({
+                    programStartNotify: next.programStartNotify,
+                    programExitNotify: next.programExitNotify,
+                });
+                message.success('非流程参数已更新');
+            }}
+        />
+        </>
     );
 }
 

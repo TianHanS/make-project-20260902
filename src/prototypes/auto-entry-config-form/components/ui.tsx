@@ -149,6 +149,7 @@ export function Modal({
 export function Drawer({
     open,
     title,
+    extra,
     onClose,
     footer,
     width = 480,
@@ -159,6 +160,8 @@ export function Drawer({
 }: {
     open: boolean;
     title: React.ReactNode;
+    /** 标题右侧、关闭按钮左侧的操作区 */
+    extra?: React.ReactNode;
     onClose: () => void;
     footer?: React.ReactNode;
     width?: number;
@@ -178,9 +181,12 @@ export function Drawer({
             <div className="ae-drawer" style={{ width }} role="dialog" aria-modal="true">
                 <div className="ae-drawer-head">
                     <span className="ae-drawer-title">{title}</span>
-                    <button type="button" className="ae-modal-close" onClick={onClose} aria-label="关闭">
-                        <X size={16} />
-                    </button>
+                    <div className="ae-drawer-head-end">
+                        {extra ? <div className="ae-drawer-extra">{extra}</div> : null}
+                        <button type="button" className="ae-modal-close" onClick={onClose} aria-label="关闭">
+                            <X size={16} />
+                        </button>
+                    </div>
                 </div>
                 <div className={`ae-drawer-body${bodyClassName ? ` ${bodyClassName}` : ''}`}>{children}</div>
                 {footer != null ? <div className="ae-drawer-foot">{footer}</div> : null}

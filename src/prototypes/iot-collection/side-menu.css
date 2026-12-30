@@ -1,0 +1,30 @@
+.sm-nav{display:flex;flex-direction:column;flex:0 0 212px;background:#2666c7;color:#f3f7ff;overflow:hidden}
+.sm-nav button,.sm-pop button{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:0 14px;border:0;background:none;color:#f3f7ff;font:inherit;text-align:left;white-space:nowrap;cursor:pointer}
+.io-shell .sm-nav button:focus-visible,.sm-pop button:focus-visible{outline:2px solid #b7dcff;outline-offset:-2px}
+.sm-nav svg,.sm-pop svg{flex:none;stroke-width:1.65}
+.sm-nav .sm-brand{flex:none;height:49px;font-size:15px;background:#4084e5}
+.sm-nav .sm-brand:disabled{cursor:default}
+.sm-brand b{flex:1}
+.sm-list{flex:1;padding:6px 0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+.sm-item{height:40px}
+.sm-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sm-nav .sm-l1,.sm-pop .sm-l1{height:42px;font-size:14px}
+.sm-nav .sm-l2{padding-left:30px;height:37px}
+.sm-nav .sm-l3{padding-left:42px;padding-right:8px;height:37px;gap:7px}
+.sm-g1>.sm-children{background:#215bb5;padding:2px 0}
+.sm-g2>.sm-children{background:#1d53a8}
+.sm-nav .sm-item:hover,.sm-pop .sm-item:hover{background:#3174d8}
+.sm-active{color:#fff;font-weight:600}
+.sm-nav .sm-item[aria-current],.sm-pop .sm-item[aria-current]{background:#5093f6;box-shadow:inset 3px 0 #b7dcff;color:#fff}
+.sm-arrow{opacity:.8;transition:transform .15s}
+.sm-item[aria-expanded="false"] .sm-arrow{transform:rotate(-90deg)}
+.sm-nav.sm-mini{flex-basis:50px}
+.sm-mini .sm-brand,.sm-mini .sm-item{justify-content:center;padding:0}
+.sm-mini .sm-active{background:#5093f6;box-shadow:inset 3px 0 #b7dcff}
+.sm-flyout .ant-popover-container,.sm-flyout .ant-popover-inner{padding:0;background:#215bb5;overflow:hidden}
+.sm-pop{min-width:196px;padding-bottom:4px;font:13px/1.55 "Microsoft YaHei","PingFang SC",sans-serif}
+.sm-pop-title{padding:10px 14px;background:#2666c7;color:#fff;font-weight:600}
+.sm-pop .sm-l2{height:36px}
+.sm-pop .sm-l3{padding-left:30px;height:36px}
+.sm-pop button[aria-expanded]{cursor:default}
+.sm-pop button[aria-expanded]:hover{background:none}

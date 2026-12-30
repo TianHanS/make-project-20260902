@@ -1,5 +1,6 @@
 /**
- * 入厂点采样排队：按采样机展示队列最大数 / 已入厂登记待采样数；已满提示；手动刷新
+ * 入厂点采样排队（标题行右对齐紧凑版）
+ * 按采样机展示：待采样数 / 队列最大数；已满提示；手动刷新
  */
 import React from 'react';
 import { isSamplerFull, type SamplerQueueStat } from '../data';
@@ -16,23 +17,13 @@ export default function SampleQueueBar({
   onRefresh: () => void;
 }) {
   return (
-    <div className="aem-queue-bar">
-      <div className="aem-queue-bar-head">
-        <span className="aem-queue-bar-title">采样排队</span>
-        <span className="aem-queue-bar-meta" title="定时 30s 自动刷新；登记失败时后端推送即时刷新">
-          最近刷新 {lastRefreshAt.slice(11) || '--:--:--'}
-        </span>
-        <button
-          type="button"
-          className="aem-btn aem-queue-refresh"
-          disabled={refreshing}
-          onClick={onRefresh}
-        >
-          {refreshing ? '刷新中…' : '刷新'}
-        </button>
-      </div>
+    <div
+      className="aem-queue-inline"
+      title={`定时 30s 自动刷新；登记失败推送即时刷新 · 最近 ${lastRefreshAt.slice(11) || '--:--:--'}`}
+    >
+      <span className="aem-queue-inline-label">采样排队</span>
       {queues.length === 0 ? (
-        <div className="aem-queue-empty">本入厂点暂无已启用采样队列</div>
+        <span className="aem-queue-empty">暂无启用队列</span>
       ) : (
         <div className="aem-queue-list" role="list">
           {queues.map((item) => {
@@ -56,6 +47,21 @@ export default function SampleQueueBar({
           })}
         </div>
       )}
+      <button
+        type="button"
+        className="aem-btn aem-queue-refresh"
+        disabled={refreshing}
+        aria-label="刷新采样排队"
+        onClick={onRefresh}
+      >
+        <svg className={`aem-queue-refresh-ico ${refreshing ? 'spin' : ''}`} viewBox="0 0 16 16" aria-hidden>
+          <path
+            fill="currentColor"
+            d="M8 2.5a5.5 5.5 0 0 1 5.2 3.7h-1.6A4 4 0 1 0 12 8h1.5A5.5 5.5 0 1 1 8 2.5Zm3.2-.9.9 2.6-2.6.1.4-1.2A5.45 5.45 0 0 0 8 2.5c.4 0 .8 0 1.2.1l.4-1.1.6.1Z"
+          />
+        </svg>
+        {refreshing ? '刷新中' : '刷新'}
+      </button>
     </div>
   );
 }

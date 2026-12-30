@@ -1,8 +1,9 @@
 /**
- * 计划码扫码弹窗：ESC 或关闭退出扫描
+ * 计划码扫码：右侧抽屉提示扫码；Esc / 关闭退出。
+ * 扫码后由父级按 id 查计划并校验是否当日来煤计划。
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Modal, Space } from './ui';
+import { Button, Drawer, Space } from './ui';
 import { PLANS } from '../data';
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
   onSubmit: (planId: string) => void;
 }
 
-const PlanScanModal: React.FC<Props> = ({ open, onClose, onSubmit }) => {
+const PlanScanDrawer: React.FC<Props> = ({ open, onClose, onSubmit }) => {
   const [buffer, setBuffer] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -35,18 +36,23 @@ const PlanScanModal: React.FC<Props> = ({ open, onClose, onSubmit }) => {
     const id = raw.trim();
     if (!id) return;
     onSubmit(id);
-    onClose();
   };
 
+  const todayDemo = PLANS.find((p) => p.planDate === '2026-10-27');
+  const otherDayDemo = PLANS.find((p) => p.planDate !== '2026-10-27');
+
   return (
-    <Modal
+    <Drawer
       title="计划码扫码"
       open={open}
-      onCancel={onClose}
-      footer={null}
-      width={440}
+      onClose={onClose}
+      width={480}
       destroyOnHidden
-      centered
+      footer={
+        <div className="mer-card-read-footer">
+          <Button onClick={onClose}>关闭</Button>
+        </div>
+      }
     >
       <input
         ref={inputRef}
@@ -67,17 +73,24 @@ const PlanScanModal: React.FC<Props> = ({ open, onClose, onSubmit }) => {
           <span className="mer-yunyi-scan-line" />
         </div>
         <p className="mer-yunyi-scan-title">请扫描计划二维码</p>
-        <p className="mer-yunyi-scan-desc">可通过 Esc 快捷键或关闭弹窗退出扫描</p>
+        <p className="mer-yunyi-scan-desc">
+          可通过 Esc 快捷键或关闭弹窗退出扫描。
+        </p>
         <Space wrap className="mer-yunyi-scan-demo">
-          {PLANS.slice(0, 2).map((p) => (
-            <Button key={p.id} size="small" onClick={() => finish(p.id)}>
-              模拟：{p.serialNo}
+          {todayDemo && (
+            <Button size="small" type="primary" onClick={() => finish(todayDemo.id)}>
+              模拟：当日计划
             </Button>
-          ))}
+          )}
+          {otherDayDemo && (
+            <Button size="small" danger onClick={() => finish(otherDayDemo.id)}>
+              模拟：非当日计划
+            </Button>
+          )}
         </Space>
       </div>
-    </Modal>
+    </Drawer>
   );
 };
 
-export default PlanScanModal;
+export default PlanScanDrawer;

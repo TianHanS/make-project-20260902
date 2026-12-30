@@ -10,7 +10,7 @@ interface Props {
   emptyText?: string;
 }
 
-const UnderlineField: React.FC<Props> = ({ label, value, required, emptyText = '—' }) => {
+const UnderlineField: React.FC<Props> = ({ label, value, required, emptyText = '请输入' }) => {
   const empty =
     value === undefined ||
     value === null ||

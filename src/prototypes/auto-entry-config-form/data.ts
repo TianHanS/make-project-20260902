@@ -1,6 +1,6 @@
 /** AER 自动入厂 · 场景表单版数据模型与 mock */
 
-export type ModuleType = 'AER' | 'WBM' | 'VE' | 'TRA' | 'BIB' | 'SG';
+export type ModuleType = 'AER' | 'WBM' | 'MER' | 'VE' | 'TRA' | 'BIB' | 'SG';
 
 export type ModuleCategory = 'all' | 'gate' | 'weigh' | 'mechSample' | 'beltSample';
 
@@ -33,6 +33,12 @@ export interface FlowFormValues {
     enterPointName: string;
     /** 车辆识别 · 识别结果通知 */
     identifyNotify: NotifyItem;
+    /** 登记 · 车辆已入厂通知（仅非固废时展示） */
+    identifyAlreadyEnteredNotify: NotifyItem;
+    /** 登记 · 非此入厂点车辆通知（仅非固废时展示） */
+    identifyWrongGateNotify: NotifyItem;
+    /** 登记 · 厂内排队饱和通知（必须启用；register_LED/GB_isfulled*） */
+    queueSaturatedNotify: NotifyItem;
     coalSuccessNotify: NotifyItem;
     coalFailNotify: NotifyItem;
     ashSuccessNotify: NotifyItem;
@@ -42,6 +48,18 @@ export interface FlowFormValues {
     resetBarrierControl: ResetBarrier;
     /** 现场还原复位 · 复位消息设定 */
     resetNotify: NotifyItem;
+    /**
+     * 非流程 · 程序启动设定
+     * noprocess_LED_seton_enable / noprocess_LED_seton
+     * noprocess_GB_seton_enable / noprocess_GB_seton
+     */
+    programStartNotify: NotifyItem;
+    /**
+     * 非流程 · 程序退出设定
+     * noprocess_LED_setoff_enable / noprocess_LED_setoff
+     * noprocess_GB_setoff_enable / noprocess_GB_setoff
+     */
+    programExitNotify: NotifyItem;
 }
 
 export interface ModuleFlowConfig {
@@ -96,6 +114,18 @@ export function createDefaultFormValues(): FlowFormValues {
         ashRequestIpPort: '',
         enterPointName: resolveEnterPointName(ENTER_POINT_OPTIONS),
         identifyNotify: defaultNotify('{车牌号} 正在登记...'),
+        identifyAlreadyEnteredNotify: defaultNotify(
+            '{车牌号} 已入厂，请勿重复登记',
+            '{车牌号} 已入厂，请勿重复登记',
+        ),
+        identifyWrongGateNotify: defaultNotify(
+            '{车牌号} 非本入厂点车辆，请确认入厂点',
+            '{车牌号} 非本入厂点车辆，请确认入厂点',
+        ),
+        queueSaturatedNotify: defaultNotify(
+            '{车牌号} {/n/}厂内已满{/n/}请等候',
+            '厂内已满 请等候',
+        ),
         coalSuccessNotify: defaultNotify(
             '{车牌号} {采样位} {过衡位}  登记成功',
             '{车牌号} 登记成功，请入厂',
@@ -113,6 +143,18 @@ export function createDefaultFormValues(): FlowFormValues {
         resetWaitSeconds: 15,
         resetBarrierControl: '0',
         resetNotify: defaultNotify('排队登记 有序入厂'),
+        programStartNotify: {
+            broadcastEnabled: true,
+            broadcast: '',
+            ledEnabled: true,
+            led: '程序开启！',
+        },
+        programExitNotify: {
+            broadcastEnabled: true,
+            broadcast: '',
+            ledEnabled: true,
+            led: '程序关闭，请等候',
+        },
     };
 }
 
@@ -156,6 +198,7 @@ export const SCENE_OPTIONS: SceneOption[] = [
     },
 ];
 
+/** 消息推送：自定义文案 + 程序变量占位符（点选插入） */
 export const MESSAGE_PLACEHOLDERS = [
     { key: '来煤日期', token: '{来煤日期}' },
     { key: '车牌号', token: '{车牌号}' },
@@ -165,6 +208,10 @@ export const MESSAGE_PLACEHOLDERS = [
     { key: '过衡位', token: '{过衡位}' },
     { key: '平台消息', token: '{平台消息}' },
     { key: '换行', token: '{/n/}' },
+    { key: '票重', token: '{票重}' },
+    { key: '矿点名全称', token: '{矿点名全称}' },
+    { key: '矿点名简称', token: '{矿点名简称}' },
+    { key: '分配入厂点', token: '{分配入厂点}' },
 ] as const;
 
 export const FLOW_STEPS = [
@@ -177,13 +224,13 @@ export const FLOW_STEPS = [
 export type FlowStepId = (typeof FLOW_STEPS)[number]['id'];
 
 export const INITIAL_MODULES: ModuleItem[] = [
-    { id: 'm-ve9', name: '南门入厂点（全自动入厂）', code: 'VE-9', type: 'AER', typeName: '自动入厂' },
-    { id: 'm-ve2', name: '南门入厂点（自助入厂）', code: 'VE-2', type: 'AER', typeName: '自动入厂' },
-    { id: 'm-ve4', name: '出厂点（自动）', code: 'VE-4', type: 'AER', typeName: '自动入厂' },
-    { id: 'm-ve10', name: '北门入厂点（全自动）', code: 'VE-10', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer9', name: '南门入厂点（全自动入厂）', code: 'AER-9', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer2', name: '南门入厂点（自助入厂）', code: 'AER-2', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer4', name: '出厂点（自动）', code: 'AER-4', type: 'AER', typeName: '自动入厂' },
+    { id: 'm-aer10', name: '北门入厂点（全自动）', code: 'AER-10', type: 'AER', typeName: '自动入厂' },
     { id: 'm-wbm1', name: '1#汽车衡', code: 'WBM-1', type: 'WBM', typeName: '汽车计量' },
     { id: 'm-wbm2', name: '2#汽车衡', code: 'WBM-2', type: 'WBM', typeName: '汽车计量' },
-    { id: 'm-ve1', name: '南门入厂点1', code: 'VE-1', type: 'VE', typeName: '汽车入厂点' },
+    { id: 'm-mer1', name: '南门入厂点1', code: 'MER-1', type: 'MER', typeName: '人工入厂登记' },
     { id: 'm-tra1', name: '1#火车机械采样', code: 'TRA-1', type: 'TRA', typeName: '火车机械采样' },
     { id: 'm-tra2', name: '2#火车机械采样', code: 'TRA-2', type: 'TRA', typeName: '火车机械采样' },
     { id: 'm-bib1', name: '6A入炉采样机', code: 'BIB-1', type: 'BIB', typeName: '入炉皮带采样' },
@@ -195,6 +242,7 @@ export const MODULE_TYPE_FILTER_OPTIONS = [
     { value: '', label: '全部类型' },
     { value: 'AER', label: '自动入厂' },
     { value: 'WBM', label: '汽车计量' },
+    { value: 'MER', label: '人工入厂登记' },
     { value: 'VE', label: '汽车入厂点' },
     { value: 'TRA', label: '火车机械采样' },
     { value: 'BIB', label: '入炉皮带采样' },
@@ -208,7 +256,7 @@ export const MODULE_CATEGORY_TABS: Array<{
     types: ModuleType[] | null;
 }> = [
     { id: 'all', label: '全部', types: null },
-    { id: 'gate', label: '出入厂', types: ['AER', 'VE', 'SG'] },
+    { id: 'gate', label: '出入厂', types: ['AER', 'MER', 'VE', 'SG'] },
     { id: 'weigh', label: '计量', types: ['WBM'] },
     { id: 'mechSample', label: '机械采样', types: ['TRA'] },
     { id: 'beltSample', label: '皮带采样', types: ['BIB'] },
@@ -220,7 +268,7 @@ export function moduleMatchesCategory(module: ModuleItem, category: ModuleCatego
     return tab.types.includes(module.type);
 }
 
-const STORAGE_KEY = 'aef-auto-entry-form-configs-v6';
+const STORAGE_KEY = 'aef-auto-entry-form-configs-v7';
 
 function normalizeNotify(raw: unknown, fallback: NotifyItem): NotifyItem {
     if (!raw || typeof raw !== 'object') return { ...fallback };
@@ -259,6 +307,19 @@ function normalizeValues(raw: unknown): FlowFormValues {
             : '',
         enterPointName: resolveEnterPointName(ENTER_POINT_OPTIONS, enterPointName),
         identifyNotify: normalizeNotify(v.identifyNotify, defaults.identifyNotify),
+        identifyAlreadyEnteredNotify: normalizeNotify(
+            v.identifyAlreadyEnteredNotify,
+            defaults.identifyAlreadyEnteredNotify,
+        ),
+        identifyWrongGateNotify: normalizeNotify(
+            v.identifyWrongGateNotify,
+            defaults.identifyWrongGateNotify,
+        ),
+        queueSaturatedNotify: {
+            ...normalizeNotify(v.queueSaturatedNotify, defaults.queueSaturatedNotify),
+            broadcastEnabled: true,
+            ledEnabled: true,
+        },
         coalSuccessNotify: normalizeNotify(v.coalSuccessNotify, defaults.coalSuccessNotify),
         coalFailNotify: normalizeNotify(v.coalFailNotify, defaults.coalFailNotify),
         ashSuccessNotify: normalizeNotify(v.ashSuccessNotify, defaults.ashSuccessNotify),
@@ -278,6 +339,8 @@ function normalizeValues(raw: unknown): FlowFormValues {
                 ? v.resetBarrierControl
                 : defaults.resetBarrierControl,
         resetNotify: normalizeNotify(v.resetNotify, defaults.resetNotify),
+        programStartNotify: normalizeNotify(v.programStartNotify, defaults.programStartNotify),
+        programExitNotify: normalizeNotify(v.programExitNotify, defaults.programExitNotify),
     };
 }
 
@@ -285,6 +348,7 @@ export function loadConfigs(): Record<string, ModuleFlowConfig> {
     try {
         const raw =
             localStorage.getItem(STORAGE_KEY) ||
+            localStorage.getItem('aef-auto-entry-form-configs-v6') ||
             localStorage.getItem('aef-auto-entry-form-configs-v4') ||
             localStorage.getItem('aef-auto-entry-form-configs-v3') ||
             localStorage.getItem('aef-auto-entry-form-configs-v2') ||

@@ -28,10 +28,25 @@ import {
     WbmModuleConfig,
 } from './wbm-data';
 import {
+    ModuleControlConfig,
+    getModuleControlOps,
+    loadControlConfigs,
+    saveControlConfigs,
+} from './control-config';
+import {
     // CopyFlowDrawer,
     FlowConfigDrawer,
 } from './components/FlowDialogs';
 import { WbmFlowConfigDrawer } from './components/WbmFlowDialogs';
+import { ManualEntryConfigDrawer } from './components/ManualEntryConfigDrawer';
+import {
+    ManualEntryModuleConfig,
+    hasManualSavedConfig,
+    isManualEntryModule,
+    loadManualConfigs,
+    saveManualConfigs,
+} from './manual-data';
+import ControlSettingsDrawer from './components/ControlSettingsDrawer';
 import { Button, MessageHost, Select, message } from './components/ui';
 import './style.css';
 import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
@@ -45,6 +60,12 @@ export default function Component() {
     const [wbmConfigs, setWbmConfigs] = useState<Record<string, WbmModuleConfig>>(() =>
         loadWbmConfigs(),
     );
+    const [controlConfigs, setControlConfigs] = useState<Record<string, ModuleControlConfig>>(() =>
+        loadControlConfigs(),
+    );
+    const [manualConfigs, setManualConfigs] = useState<Record<string, ManualEntryModuleConfig>>(
+        () => loadManualConfigs(),
+    );
     const [category, setCategory] = useState<ModuleCategory>('all');
     const [nameQ, setNameQ] = useState('');
     const [typeQ, setTypeQ] = useState('');
@@ -54,6 +75,8 @@ export default function Component() {
 
     const [flowModule, setFlowModule] = useState<ModuleItem | null>(null);
     const [wbmFlowModule, setWbmFlowModule] = useState<ModuleItem | null>(null);
+    const [manualModule, setManualModule] = useState<ModuleItem | null>(null);
+    const [controlModule, setControlModule] = useState<ModuleItem | null>(null);
 
     const filtered = useMemo(() => {
         return modules.filter((m) => {
@@ -89,7 +112,34 @@ export default function Component() {
             setWbmFlowModule(m);
             return;
         }
-        message.info('本原型仅演示 AER 自动入厂与 WBM 汽车衡配置');
+        if (isManualEntryModule(m)) {
+            // 人工入厂登记：单独的自动化配置表单
+            setManualModule(m);
+            return;
+        }
+        message.info('本原型仅演示 AER 自动入厂、WBM 汽车衡与人工入厂登记配置');
+    };
+
+    const openControlSettings = (m: ModuleItem) => {
+        // 入口显隐由后台角色权限控制，本原型不演示权限 UI
+        if (m.type !== 'AER' && m.type !== 'WBM') {
+            message.info('本原型仅演示 AER / WBM 控制设置');
+            return;
+        }
+        setControlModule(m);
+    };
+
+    const persistControl = (moduleId: string, ops: ModuleControlConfig['ops']) => {
+        const next: Record<string, ModuleControlConfig> = {
+            ...controlConfigs,
+            [moduleId]: {
+                moduleId,
+                ops,
+                updatedAt: new Date().toISOString(),
+            },
+        };
+        setControlConfigs(next);
+        saveControlConfigs(next);
     };
 
     const flowInitial = flowModule
@@ -116,7 +166,15 @@ export default function Component() {
                         </span>
                         <div>
                             <h1 className="ae-brand-title">燃料集控平台 · 自动化配置</h1>
-                            <p className="ae-brand-sub">AER 自动入厂 · WBM 快速配置与流程编排</p>
+                            <p className="ae-brand-sub">
+                                AER 自动入厂 · WBM 快速配置与流程编排
+                                <a
+                                    className="aef-examples-link"
+                                    href="/?projectId=make-project-20260902&p=control-ops-examples"
+                                >
+                                    控制操作例举
+                                </a>
+                            </p>
                         </div>
                     </div>
                     <nav className="ae-tabs aef-top-tabs" aria-label="模块业务分类">
@@ -185,13 +243,18 @@ export default function Component() {
                                 {pageItems.map((m) => {
                                     const isAer = m.type === 'AER';
                                     const isWbm = m.type === 'WBM';
-                                    const configurable = isAer || isWbm;
+                                    const isManual = isManualEntryModule(m);
+                                    const controlConfigurable = isAer || isWbm;
+                                    const configurable = isAer || isWbm || isManual;
                                     const configured = isAer
                                         ? hasSavedConfig(configs[m.id])
                                         : isWbm
                                           ? hasWbmSavedConfig(wbmConfigs[m.id])
-                                          : false;
+                                          : isManual
+                                            ? hasManualSavedConfig(manualConfigs[m.id])
+                                            : false;
                                     const needFlowHint = configurable && !configured;
+                                    const flowConfigLabel = isManual ? '自动化配置' : '流程配置';
                                     return (
                                         <article key={m.id} className="ae-module-card">
                                             <header className="ae-module-card-head">{m.name}</header>
@@ -209,16 +272,12 @@ export default function Component() {
                                                 <Button
                                                     size="small"
                                                     className={
-                                                        configurable ? undefined : 'ae-btn-placeholder'
+                                                        controlConfigurable
+                                                            ? undefined
+                                                            : 'ae-btn-placeholder'
                                                     }
                                                     icon={<Settings size={13} />}
-                                                    onClick={() =>
-                                                        message.info(
-                                                            configurable
-                                                                ? '本期仅演示流程配置'
-                                                                : '本原型仅演示 AER / WBM 流程配置',
-                                                        )
-                                                    }
+                                                    onClick={() => openControlSettings(m)}
                                                 >
                                                     控制设置
                                                 </Button>
@@ -227,8 +286,8 @@ export default function Component() {
                                                     title={
                                                         configurable
                                                             ? configured
-                                                                ? '已维护流程配置'
-                                                                : '尚未维护流程配置'
+                                                                ? `已维护${flowConfigLabel}`
+                                                                : `尚未维护${flowConfigLabel}`
                                                             : undefined
                                                     }
                                                 >
@@ -247,7 +306,7 @@ export default function Component() {
                                                     {needFlowHint ? (
                                                         <i
                                                             className="aef-flow-status-dot"
-                                                            aria-label="尚未维护流程配置"
+                                                            aria-label={`尚未维护${flowConfigLabel}`}
                                                         />
                                                     ) : null}
                                                 </span>
@@ -310,6 +369,41 @@ export default function Component() {
                             ...wbmConfigs,
                             [wbmFlowModule.id]: cfg,
                         });
+                    }}
+                />
+
+                <ManualEntryConfigDrawer
+                    open={!!manualModule}
+                    module={manualModule}
+                    initial={manualModule ? (manualConfigs[manualModule.id]?.values ?? null) : null}
+                    onClose={() => setManualModule(null)}
+                    onSave={(values) => {
+                        if (!manualModule) return;
+                        const next: Record<string, ManualEntryModuleConfig> = {
+                            ...manualConfigs,
+                            [manualModule.id]: {
+                                moduleId: manualModule.id,
+                                values,
+                                updatedAt: new Date().toISOString(),
+                            },
+                        };
+                        setManualConfigs(next);
+                        saveManualConfigs(next);
+                    }}
+                />
+
+                <ControlSettingsDrawer
+                    open={!!controlModule}
+                    module={controlModule}
+                    initialOps={
+                        controlModule
+                            ? getModuleControlOps(controlModule.id, controlConfigs)
+                            : null
+                    }
+                    onClose={() => setControlModule(null)}
+                    onSave={(ops) => {
+                        if (!controlModule) return;
+                        persistControl(controlModule.id, ops);
                     }}
                 />
 

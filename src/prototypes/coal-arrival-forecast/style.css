@@ -102,6 +102,49 @@
   font-size: 12px;
 }
 
+/* 化验煤质：一项指标一个字段，两列排布，单位跟在输入框内 */
+.caf-quality {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+
+.caf-quality-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.caf-quality-field label {
+  flex: none;
+  width: 60px;
+  line-height: 32px;
+  text-align: right;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.caf-quality-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.caf-quality-control .ant-input-suffix {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.caf-quality-control .caf-error {
+  margin-top: 4px;
+}
+
+.caf-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
 .caf-drawer-footer {
   display: flex;
   align-items: center;

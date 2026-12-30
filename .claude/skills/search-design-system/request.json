@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "readerVersion": "1.0.0",
+  "platform": "desktop",
+  "terms": ["admin", "blue", "form", "table", "light", "clean"],
+  "softFilters": {
+    "styles": ["professional", "clean", "minimal"],
+    "productTypes": ["enterprise-tool", "saas", "dashboard"],
+    "pageTypes": ["workspace", "data-table", "settings"],
+    "colorFamilies": ["blue"],
+    "colorModes": ["light"],
+    "density": ["high", "medium"]
+  },
+  "exclude": {
+    "styles": ["playful", "experimental"],
+    "colorModes": ["dark"]
+  },
+  "limit": 6
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 3,
+  "kind": "document-edit-comments",
+  "resource": {
+    "id": "df85d5333ca689ed6de7ed0b0308a65aa2fa276e29b6a2a5ea2875896a3d4561",
+    "targetPath": "src/prototypes/iot-collection/.spec/spec.html",
+    "filePath": ".axhub/make/comments/df85d5333ca689ed6de7ed0b0308a65aa2fa276e29b6a2a5ea2875896a3d4561.json"
+  },
+  "comments": [],
+  "images": [],
+  "documentPath": "src/prototypes/iot-collection/.spec/spec.html"
+}

@@ -1,8 +1,8 @@
 /**
  * 回放时间轴：跟随当前选中的那个回放窗口
  *
- * 着色区段为该窗口摄像头在查询区间内的录像；点击只定位这一个窗口，
- * 其他窗口保持各自的播放进度。操作指引随鼠标悬浮提示，不常驻文字注解。
+ * 着色区段为该窗口摄像头在查询区间内的录像。独立模式点击只定位选中窗口；
+ * 同播模式点击全局定位所有在播窗口。操作指引随鼠标悬浮提示。
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -27,6 +27,8 @@ interface PlaybackTimelineProps {
     track: TimelineTrack | null;
     slotIndex: number;
     cursor: number;
+    /** 同播开启时，拖拽/点击对全部在播窗口生效 */
+    syncMode?: boolean;
     onSeek: (ms: number) => void;
 }
 
@@ -47,7 +49,14 @@ function pickStep(duration: number): number {
     return STEPS.find((step) => duration / step <= 10) || DAY_MS;
 }
 
-export function PlaybackTimeline({ range, track, slotIndex, cursor, onSeek }: PlaybackTimelineProps) {
+export function PlaybackTimeline({
+    range,
+    track,
+    slotIndex,
+    cursor,
+    syncMode = false,
+    onSeek,
+}: PlaybackTimelineProps) {
     const lanesRef = useRef<HTMLDivElement>(null);
     const [hover, setHover] = useState<number | null>(null);
 
@@ -127,7 +136,9 @@ export function PlaybackTimeline({ range, track, slotIndex, cursor, onSeek }: Pl
                     <span className="vdm-tl-hover" style={{ left: `${pct(hover)}%` }}>
                         <em>{fmtClock(hover)}</em>
                         <i className={`vdm-tl-hover-tip${pct(hover) > 60 ? ' is-left' : ''}`}>
-                            单击只定位窗口 {slotIndex + 1}，其他窗口不受影响
+                            {syncMode
+                                ? '单击全局定位全部同播窗口'
+                                : `单击只定位窗口 ${slotIndex + 1}，其他窗口不受影响`}
                         </i>
                     </span>
                 ) : null}

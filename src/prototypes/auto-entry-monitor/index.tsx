@@ -25,11 +25,13 @@ import {
   nextLogId,
   refreshSamplerQueues,
   type ControlAction,
+  type ControlConfirmPayload,
   type GatePoint,
   type RunLog,
   type SamplerQueueStat,
   type SystemInfo,
 } from './data';
+import { loadControlActionsForGate } from './control-bridge';
 import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 
@@ -65,7 +67,9 @@ const Component: React.FC = () => {
   const boot = useRef(new Date()).current;
   const [now, setNow] = useState(() => new Date());
   const [systemId, setSystemId] = useState(SYSTEMS[0].id);
-  const [gates, setGates] = useState<GatePoint[]>(() => createInitialGates(boot));
+  const [gates, setGates] = useState<GatePoint[]>(() =>
+    createInitialGates(boot, loadControlActionsForGate),
+  );
   const [logs, setLogs] = useState<RunLog[]>(() => createInitialLogs(boot));
   const [records, setRecords] = useState(() => createInitialRecords(boot));
   const [queues, setQueues] = useState<SamplerQueueStat[]>(() => createInitialSamplerQueues());
@@ -138,31 +142,56 @@ const Component: React.FC = () => {
     message.success(`「${gate.name}」自动入厂登记服务已${action}`);
   }, []);
 
-  const applyControl = useCallback((gate: GatePoint, action: ControlAction) => {
-    const stamp = formatDateTime(new Date());
-    const ledHint =
-      action.kind === 'raise'
-        ? `道闸已抬杆  ${gate.currentPlate || '请通行'}`.trim()
-        : action.kind === 'lower'
-          ? '道闸已落杆  请停车等候'
-          : `已执行 ${action.label}`;
+  const applyControl = useCallback(
+    (gate: GatePoint, action: ControlAction, payload: ControlConfirmPayload) => {
+      const stamp = formatDateTime(new Date());
+      const reason = payload.reason.trim();
+      const plate = (payload.plate ?? gate.currentPlate ?? '').trim();
 
-    setGates((list) =>
-      list.map((item) => (item.id === gate.id ? { ...item, ledText: ledHint } : item)),
-    );
-    setLogs((list) => [
-      {
-        id: nextLogId(),
-        gateId: gate.id,
-        time: stamp,
-        level: 'normal',
-        kind: 'control',
-        message: `现场控制：已下发「${action.label}」`,
-      },
-      ...list,
-    ]);
-    message.success(`「${gate.name}」已下发「${action.label}」`);
-  }, []);
+      const ledHint =
+        action.kind === 'raise'
+          ? `道闸已抬杆  ${plate || '请通行'}`.trim()
+          : action.kind === 'lower'
+            ? '道闸已落杆  请停车等候'
+            : action.kind === 'snapshot'
+              ? `已抓拍  ${plate || gate.cameraName}`
+              : action.kind === 'dispatch-plate'
+                ? `${plate} 已下发车牌`
+                : `已执行 ${action.label}`;
+
+      const reasonSuffix = reason ? `，原因：${reason}` : '';
+      const logMsg = `现场控制：已下发「${action.label}」${
+        action.pointCode ? `（${action.pointCode}）` : ''
+      }${reasonSuffix}`;
+
+      setGates((list) =>
+        list.map((item) =>
+          item.id === gate.id
+            ? {
+                ...item,
+                ledText: ledHint,
+                currentPlate:
+                  action.kind === 'dispatch-plate' && plate ? plate : item.currentPlate,
+              }
+            : item,
+        ),
+      );
+      setLogs((list) => [
+        {
+          id: nextLogId(),
+          gateId: gate.id,
+          time: stamp,
+          level: 'normal',
+          kind: 'control',
+          plate: plate || undefined,
+          message: logMsg,
+        },
+        ...list,
+      ]);
+      message.success(`「${gate.name}」已下发「${action.label}」`);
+    },
+    [],
+  );
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -287,7 +316,7 @@ const Component: React.FC = () => {
               queueRefreshAt={queueRefreshAt}
               queueRefreshing={queueRefreshing}
               onToggleService={(next) => applyToggle(gate, next)}
-              onControlAction={(action) => applyControl(gate, action)}
+              onControlAction={(action, payload) => applyControl(gate, action, payload)}
               onRefreshQueue={() => applyQueueRefresh('manual')}
             />
           ))}

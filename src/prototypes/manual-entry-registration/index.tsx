@@ -39,9 +39,11 @@ import CardSearchDrawer from './components/CardSearchDrawer';
 import FormFieldRow from './components/FormFieldRow';
 import ModuleNav from './components/ModuleNav';
 import PlanSelectDrawer from './components/PlanSelectDrawer';
-import PlanScanModal from './components/PlanScanModal';
+import PlanScanDrawer from './components/PlanScanDrawer';
 import PlateInput from './components/PlateInput';
-import YunyiScanModal from './components/YunyiScanModal';
+import ExitRegistrationPanel from './components/ExitRegistrationPanel';
+import VehicleCardField from './components/VehicleCardField';
+import YunyiScanDrawer from './components/YunyiScanDrawer';
 import YunyiAutoDrawer from './components/YunyiAutoDrawer';
 import {
   INITIAL_RECORDS,
@@ -54,9 +56,12 @@ import {
   findPlan,
   getModuleFieldConfig,
   getModuleOperationConfig,
+  isCardNoReadEditable,
   isFieldEditable,
   isFieldVisible,
   isOperationEnabled,
+  isTodayCoalPlan,
+  lookupVehicleByCard,
   lookupVehicleByPlate,
   nextSerial,
   readCachedSiteId,
@@ -67,7 +72,7 @@ import {
   type ModuleCode,
   type OperationKey,
 } from './data';
-import { applyPlan, isYunyiFresh, parseYunyi, type YunyiPayload } from './parse';
+import { applyPlan, applyPlanScanEcho, isYunyiFresh, parseYunyi, type YunyiPayload } from './parse';
 import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 
@@ -144,6 +149,7 @@ const Component: React.FC = () => {
   const patch = (next: Partial<FormValues>) => setValues((prev) => ({ ...prev, ...next }));
 
   const isCoalEntry = moduleCode === 'coal-entry';
+  const isExit = moduleCode === 'exit';
 
   const fillPlan = (plan: CoalPlan) => {
     const base = applyPlan(plan);
@@ -178,6 +184,45 @@ const Component: React.FC = () => {
     }
   };
 
+  /** 按卡号请求车辆车牌及预入厂登记；无匹配则不回填表单其它字段 */
+  const fillFromCard = (cardNo: string) => {
+    const key = cardNo.trim();
+    if (!key) {
+      message.warning('请刷卡');
+      return;
+    }
+    const hit = lookupVehicleByCard(key);
+    if (!hit) {
+      patch({ vehicleCard: key });
+      message.warning('未查到该卡号关联车辆信息');
+      return;
+    }
+    const { plan, pre } = hit;
+    const base = applyPlan(plan);
+    setValues((prev) => ({
+      ...prev,
+      ...base,
+      shipTime: plan.shipTime || null,
+      gross: plan.gross,
+      tare: plan.tare,
+      net: plan.net,
+      samplePos: plan.samplePos || prev.samplePos || SAMPLE_POSITIONS[0],
+      weighPos: plan.weighPos || prev.weighPos || WEIGH_POSITIONS[0],
+      sampleMethod: prev.sampleMethod || '机械采样',
+      taskNo: plan.taskNo,
+      plate: plan.plate,
+      vehicleCard: pre.vehicleCard,
+      entryCard: pre.entryCard || undefined,
+    }));
+    message.success(`已按卡号加载 ${plan.plate} 预登记信息`);
+  };
+
+  const clearCardAndPlate = () => {
+    patch({ vehicleCard: undefined, plate: undefined });
+  };
+
+  const cardNoReadEditable = isCardNoReadEditable(fieldCfg.FIELD_cardNo);
+
   const handlePlanPick = (plan: CoalPlan) => {
     fillPlan(plan);
     setPlanOpen(false);
@@ -185,13 +230,23 @@ const Component: React.FC = () => {
   };
 
   const handlePlanScan = (planId: string) => {
-    const plan = findPlan(planId);
+    const plan = findPlan(planId.trim());
     if (!plan) {
       message.error('未查询到计划信息');
       return;
     }
-    fillPlan(plan);
-    message.success('计划码扫码成功');
+    if (!isTodayCoalPlan(plan)) {
+      message.error('非当日来煤计划，请确认！');
+      return;
+    }
+    const echo = applyPlanScanEcho(plan);
+    setValues((prev) => ({
+      ...prev,
+      ...echo,
+      shipTime: plan.shipTime || null,
+    }));
+    setPlanScanOpen(false);
+    message.success('计划信息已回填');
   };
 
   const handleYunyiScan = (raw: string) => {
@@ -401,7 +456,7 @@ const Component: React.FC = () => {
       dataIndex: 'status',
       width: 80,
       render: (s: EntryRecord['status']) =>
-        s === 'exited' ? <Tag>已出厂</Tag> : <Tag color="processing">在厂</Tag>,
+        s === 'exited' ? <Tag color="success">已出厂</Tag> : <Tag color="processing">在厂</Tag>,
     },
     ...(listOpsVisible
       ? [
@@ -428,7 +483,7 @@ const Component: React.FC = () => {
   ];
 
   const weightText = (n?: number | null) =>
-    n === undefined || n === null || Number.isNaN(Number(n)) ? undefined : `${Number(n).toFixed(2)} t`;
+    n === undefined || n === null || Number.isNaN(Number(n)) ? undefined : Number(n).toFixed(2);
 
   const renderCoalEntryForm = () => (
     <>
@@ -442,13 +497,26 @@ const Component: React.FC = () => {
                 onSelect={fillFromPlate}
               />
             )}
-            {showField('FIELD_cardNo') && (
-              <FormFieldRow label="车辆卡号" value={values.vehicleCard} />
-            )}
+            {showField('FIELD_cardNo') &&
+              (cardNoReadEditable ? (
+                <VehicleCardField
+                  value={values.vehicleCard}
+                  autofocusKey={`${siteId}:${moduleCode}`}
+                  onChange={(vehicleCard) => patch({ vehicleCard })}
+                  onConfirm={fillFromCard}
+                  onClear={clearCardAndPlate}
+                />
+              ) : (
+                <FormFieldRow
+                  label="车辆卡号"
+                  value={values.vehicleCard}
+                  emptyText="请刷卡"
+                />
+              ))}
           </div>
         )}
         <div className="mer-form-grid">
-          <div>
+          <div className="mer-form-panel">
             <p className="mer-col-title">来煤信息</p>
             <FormFieldRow label="供应商" value={values.supplier} />
             <FormFieldRow label="矿点" value={values.mine} />
@@ -456,7 +524,7 @@ const Component: React.FC = () => {
             <FormFieldRow label="运输单位" value={values.transporter} />
             <FormFieldRow label="品名" value={values.productName} />
           </div>
-          <div>
+          <div className="mer-form-panel">
             <p className="mer-col-title">矿发信息</p>
             {showField('FIELD_mineHairGrossWeight') && (
               <FormFieldRow
@@ -489,13 +557,10 @@ const Component: React.FC = () => {
             )}
             <FormFieldRow label="发站" value={values.station} />
             {showField('FIELD_fromDate') && (
-              <FormFieldRow
-                label="发站时间"
-                value={values.shipTime || undefined}
-              />
+              <FormFieldRow label="发站时间" value={values.shipTime || undefined} />
             )}
           </div>
-          <div>
+          <div className="mer-form-panel">
             <p className="mer-col-title">入厂信息</p>
             {showField('FIELD_simplingSource') && (
               <FormFieldRow
@@ -549,7 +614,7 @@ const Component: React.FC = () => {
             </Button>
           )}
           {showOp('OPERATION_cardNo1WriteAndenterComfire') && (
-            <Button type="primary" ghost loading={submitting} onClick={() => doSubmit('withCard')}>
+            <Button loading={submitting} onClick={() => doSubmit('withCard')}>
               确认登记并发卡
             </Button>
           )}
@@ -597,108 +662,120 @@ const Component: React.FC = () => {
                   setValues(emptyForm());
                 }}
               />
-              {isCoalEntry && showOp('OPERATION_yunYiCodeAuto') && (
-                <Popconfirm
-                  title="确认启用读码自动登记模式？"
-                  description={
-                    <div className="mer-auto-confirm-desc">
-                      请保持页面置顶，收起浏览器、操作键盘或可通过鼠标点击退出扫码自动登记识别模式
-                      <div className="mer-auto-confirm-mode">
-                        当前配置：
-                        {site.GOABLE_AotoYunYiRegister === 'preEnter' ? '预入厂登记' : '入厂登记'}
-                        （GOABLE_AotoYunYiRegister）
-                      </div>
-                    </div>
-                  }
-                  okText="确认启用"
-                  cancelText="取消"
-                  onConfirm={() => setYunyiAutoOpen(true)}
-                >
-                  <Button
-                    type="primary"
-                    ghost
-                    icon={<ThunderboltOutlined />}
-                    className="mer-auto-tag"
-                  >
-                    云驿自动模式
-                  </Button>
-                </Popconfirm>
-              )}
             </header>
-      
-            <section className="mer-card mer-form-card">
-              <div className="mer-card-hd">
-                <div className="mer-card-title">
-                  <h2>{moduleTitle}</h2>
-                  <Tag color="processing" className="mer-current-site">
-                    {site.name}
-                  </Tag>
-                </div>
-                {isCoalEntry && (
-                  <div className="mer-card-actions">
-                    <span className="mer-action-group-label">数据获取</span>
-                    <div className="mer-action-group">
-                      {showOp('OPERATION_manualSelectPlan') && (
-                        <Button icon={<PlusSquareOutlined />} onClick={() => setPlanOpen(true)}>
-                          人工选择计划
-                        </Button>
-                      )}
-                      {showOp('OPERATION_planCode') && (
-                        <Button icon={<QrcodeOutlined />} onClick={() => setPlanScanOpen(true)}>
-                          计划码扫码
-                        </Button>
-                      )}
-                      {showOp('OPERATION_yunYiCode') && (
-                        <Button icon={<ScanOutlined />} onClick={() => setYunyiOpen(true)}>
-                          云驿扫码
-                        </Button>
-                      )}
-                      {showOp('OPERATION_cardNo1Search') && (
-                        <Button icon={<CreditCardOutlined />} onClick={() => setCardSearchOpen(true)}>
-                          煤样卡查询
-                        </Button>
-                      )}
+
+            {isExit ? (
+              <ExitRegistrationPanel site={site} fieldCfg={fieldCfg} opCfg={opCfg} />
+            ) : (
+              <>
+                <section className="mer-card mer-form-card">
+                  <div className="mer-card-hd">
+                    <div className="mer-card-title">
+                      <span className="mer-section-index" aria-hidden>
+                        1
+                      </span>
+                      <h2>{moduleTitle}</h2>
                     </div>
+                    {isCoalEntry && (
+                      <div className="mer-card-actions">
+                        <div className="mer-action-group">
+                          {showOp('OPERATION_manualSelectPlan') && (
+                            <Button
+                              type="primary"
+                              icon={<PlusSquareOutlined />}
+                              onClick={() => setPlanOpen(true)}
+                            >
+                              人工选择计划
+                            </Button>
+                          )}
+                          {showOp('OPERATION_yunYiCodeAuto') && (
+                            <Popconfirm
+                              title="确认启用读码自动登记模式？"
+                              description={
+                                <div className="mer-auto-confirm-desc">
+                                  请保持页面置顶，收起浏览器、操作键盘或可通过鼠标点击退出扫码自动登记识别模式
+                                  <div className="mer-auto-confirm-mode">
+                                    当前配置：
+                                    {site.GOABLE_AotoYunYiRegister === 'preEnter'
+                                      ? '预入厂登记'
+                                      : '入厂登记'}
+                                    （GOABLE_AotoYunYiRegister）
+                                  </div>
+                                </div>
+                              }
+                              okText="确认启用"
+                              cancelText="取消"
+                              onConfirm={() => setYunyiAutoOpen(true)}
+                            >
+                              <Button icon={<ThunderboltOutlined />}>云驿自动模式</Button>
+                            </Popconfirm>
+                          )}
+                          {showOp('OPERATION_planCode') && (
+                            <Button icon={<QrcodeOutlined />} onClick={() => setPlanScanOpen(true)}>
+                              计划码扫码
+                            </Button>
+                          )}
+                          {showOp('OPERATION_yunYiCode') && (
+                            <Button icon={<ScanOutlined />} onClick={() => setYunyiOpen(true)}>
+                              云驿扫码
+                            </Button>
+                          )}
+                          {showOp('OPERATION_cardNo1Search') && (
+                            <Button
+                              icon={<CreditCardOutlined />}
+                              onClick={() => setCardSearchOpen(true)}
+                            >
+                              煤样卡查询
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
+                  {renderModuleBody()}
+                </section>
+
+                {isCoalEntry && (
+                  <section className="mer-card mer-list-card">
+                    <div className="mer-card-hd">
+                      <div className="mer-card-title">
+                        <span className="mer-section-index" aria-hidden>
+                          2
+                        </span>
+                        <h2>入厂车辆列表</h2>
+                      </div>
+                      <span className="mer-list-count">共 {filteredRecords.length} 条</span>
+                    </div>
+                    <div className="mer-list-body" ref={listBodyRef}>
+                      <Table
+                        rowKey="id"
+                        size="small"
+                        columns={columns}
+                        dataSource={filteredRecords}
+                        pagination={false}
+                        scroll={{ x: 1280, y: tableY }}
+                      />
+                    </div>
+                  </section>
                 )}
-              </div>
-              {renderModuleBody()}
-            </section>
-      
-            {isCoalEntry && (
-              <section className="mer-card mer-list-card">
-                <div className="mer-card-hd">
-                  <h2>入厂车辆列表</h2>
-                  <span className="mer-list-count">共 {filteredRecords.length} 条 · 按入厂时间倒序</span>
-                </div>
-                <div className="mer-list-body" ref={listBodyRef}>
-                  <Table
-                    rowKey="id"
-                    size="small"
-                    columns={columns}
-                    dataSource={filteredRecords}
-                    pagination={false}
-                    scroll={{ x: 1280, y: tableY }}
-                  />
-                </div>
-              </section>
+              </>
             )}
-      
+
             <PlanSelectDrawer open={planOpen} onClose={() => setPlanOpen(false)} onPick={handlePlanPick} />
-            <YunyiScanModal open={yunyiOpen} onClose={() => setYunyiOpen(false)} onSuccess={handleYunyiScan} />
+            <YunyiScanDrawer open={yunyiOpen} onClose={() => setYunyiOpen(false)} onSuccess={handleYunyiScan} />
             <YunyiAutoDrawer
               open={yunyiAutoOpen}
               site={site}
               onClose={() => setYunyiAutoOpen(false)}
               onRegistered={handleYunyiAutoRegistered}
             />
-            <PlanScanModal
+            <PlanScanDrawer
               open={planScanOpen}
               onClose={() => setPlanScanOpen(false)}
               onSubmit={handlePlanScan}
             />
             <CardSearchDrawer open={cardSearchOpen} onClose={() => setCardSearchOpen(false)} />
-      
+
             {submitting && (
               <div className="mer-global-spin">
                 <Spin tip="正在提交登记…" />

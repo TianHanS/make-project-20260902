@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "readerVersion": "1.0.0",
+  "platform": "desktop",
+  "terms": ["dashboard", "monitor", "operations"],
+  "hardFilters": {},
+  "softFilters": {
+    "industries": ["automotive-industrial-energy", "enterprise-productivity"],
+    "productTypes": ["dashboard", "enterprise-tool"],
+    "pageTypes": ["dashboard", "workspace", "data-table"],
+    "styles": ["professional", "data-dense", "clean"],
+    "colorModes": ["light"],
+    "density": ["high"]
+  },
+  "exclude": {
+    "styles": ["playful"]
+  },
+  "limit": 4
+}
